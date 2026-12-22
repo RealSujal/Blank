@@ -41,6 +41,7 @@ interface Engine {
 
     /** The tag of the item that is audible (0 = none). */
     val currentTag: Long
+    fun inputFormat(): StreamFacts? = null
     fun positionMs(): Long
     fun durationMs(): Long
     fun bufferedFraction(): Float
@@ -99,6 +100,9 @@ data class EngineSource(
     val isHls: Boolean = false,
     /** Stations / podcast feeds reach only the public internet unless this is set. */
     val allowLocalNetwork: Boolean = false,
+    val isAddon: Boolean = false,
+    val addonName: String = "",
+    val requestedTier: String = "",
     val durationMsHint: Long = 0,
     /** Loudness normalisation gain (dB); with [replayGain] it is added to the file's ReplayGain track gain. */
     val gainDb: Float = 0f,

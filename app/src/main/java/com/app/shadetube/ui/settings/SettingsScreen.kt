@@ -76,6 +76,7 @@ fun SettingsScreen(contentPadding: PaddingValues, section: SettingsSection) {
         SettingsSection.Storage -> StorageSection(vm, contentPadding)
         SettingsSection.About -> AboutSection(vm, contentPadding)
         SettingsSection.Licenses -> LicensesSection(contentPadding)
+        SettingsSection.Addons -> AddonsSection(vm, contentPadding)
     }
 }
 
@@ -126,6 +127,12 @@ private fun SettingsRoot(vm: SettingsViewModel, contentPadding: PaddingValues) {
                 stringResource(R.string.settings_connections), icon = R.drawable.ic_link,
                 value = connectionsSummary(scrobble), chevron = true, onClick = { open(SettingsSection.Connections) },
             )
+        }
+        item(key = "audio_sources") {
+            SettingsGroupHeader(stringResource(R.string.settings_audio_quality))
+            SettingsRow("Sources", icon = R.drawable.ic_link, subtitle = "Choose audio providers and their priority",
+                chevron = true, onClick = { open(SettingsSection.Addons) })
+            NetworkChoices(s)
         }
         item(key = "g_listen") { SettingsGroupHeader(stringResource(R.string.settings_group_listening)) }
         item(key = "playback") {

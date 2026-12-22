@@ -32,6 +32,7 @@ import com.app.shadetube.core.AppDispatchers
 import com.app.shadetube.core.Http
 import com.app.shadetube.core.Log
 import com.app.shadetube.core.appScope
+import com.app.shadetube.playback.StreamFacts
 import com.app.shadetube.playback.Crossfade
 import com.app.shadetube.playback.Engine
 import com.app.shadetube.playback.EngineErrorKind
@@ -190,9 +191,16 @@ class ExoEngine(
             }
             EngineSource.Kind.Local -> ProgressiveMediaSource.Factory(DefaultDataSource.Factory(app), extractors).createMediaSource(item)
             EngineSource.Kind.Direct -> {
-                val ds = OkHttpDataSource.Factory(if (s.allowLocalNetwork) directClientAny else directClientPublic)
+                val client = when {
+                    s.isAddon -> com.app.shadetube.playback.AudioAddon.client
+                    s.allowLocalNetwork -> directClientAny
+                    else -> directClientPublic
+                }
+                val ds = OkHttpDataSource.Factory(client)
                     .setDefaultRequestProperties(s.requestHeaders)
-                ProgressiveMediaSource.Factory(ds, extractors).createMediaSource(item)
+                ProgressiveMediaSource.Factory(ds, extractors).apply {
+                    if (s.isAddon) setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(0))
+                }.createMediaSource(item)
             }
             EngineSource.Kind.Live -> {
                 // No retries here: the player's reconnect policy (backoff, failure count) handles a dropped stream.
@@ -210,6 +218,9 @@ class ExoEngine(
 
     /** Registers the loudness gain of a load; a ReplayGain source reads its tag on a worker first (0 dB meanwhile). */
     private fun registerGain(s: EngineSource, file: File?) {
+        if (!s.live && !s.track.isPodcastEpisode && s.track.id.isNotBlank()) {
+            dsp.samplers[s.tag] = SongSampler(s.track.id)
+        }
         if (!s.replayGain) {
             dsp.gains[s.tag] = s.gainDb
             return
@@ -227,6 +238,7 @@ class ExoEngine(
 
     private fun forgetGainsExcept(vararg keep: Long) {
         dsp.gains.keys.removeAll { it !in keep }
+        dsp.samplers.keys.removeAll { it !in keep }
     }
 
     // ---- Engine ----------------------------------------------------------------------------------------------------------
@@ -291,6 +303,7 @@ class ExoEngine(
             PreloadMode.OtherDeck -> if (fading !== other) other.clear()
             PreloadMode.None -> Unit
         }
+        preloaded?.let { p -> if (p.tag != curTag) dsp.samplers.remove(p.tag) }
         preloaded?.let { p -> if (p.tag != curTag) dsp.gains.remove(p.tag) }
         preloaded = null
         preloadMode = PreloadMode.None
@@ -350,6 +363,7 @@ class ExoEngine(
         curSource = null
         lastReported = null
         dsp.gains.clear()
+        dsp.samplers.clear()
         releaseFocusSoon()
     }
 
@@ -374,6 +388,33 @@ class ExoEngine(
     override fun setEqualizer(eq: EqSettings) = dsp.setEqualizer(eq)
 
     override val currentTag: Long get() = if (decksCreated && active.tagOfCurrent() == curTag) curTag else 0L
+
+    private var observedFormat: androidx.media3.common.Format? = null
+    private var observedFacts: StreamFacts? = null
+
+    override fun inputFormat(): StreamFacts? {
+        if (currentTag == 0L) return null
+        val exo = active.exo
+        val input = exo.audioFormat ?: return null
+        val mime = input.sampleMimeType ?: return null
+        // Gapless transitions can change the playlist item before the renderer changes formats.
+        for (group in exo.currentTracks.groups) {
+            if (group.type != C.TRACK_TYPE_AUDIO) continue
+            for (index in 0 until group.length) {
+                if (!group.isTrackSelected(index)) continue
+                val selected = group.getTrackFormat(index)
+                if (selected.sampleMimeType != mime || selected.sampleRate != input.sampleRate ||
+                    selected.channelCount != input.channelCount || !selected.initializationDataEquals(input)) continue
+                if (observedFormat !== input) {
+                    observedFormat = input
+                    observedFacts = StreamFacts.inspect(mime, input.sampleRate, input.channelCount,
+                        input.averageBitrate, input.initializationData.firstOrNull())
+                }
+                return observedFacts
+            }
+        }
+        return null
+    }
 
     override fun positionMs(): Long {
         if (!decksCreated || active.tagOfCurrent() != curTag) return 0
@@ -468,6 +509,7 @@ class ExoEngine(
         fadeStartMs = System.currentTimeMillis()
         fadeLengthMs = lengthMs.coerceAtLeast(1)
         fadeInLevel = 1f
+        dsp.samplers.remove(curTag)
         curTag = next.tag
         curSource = next
         preloaded = null
@@ -522,6 +564,7 @@ class ExoEngine(
         val outgoing = active
         active = other
         other = outgoing
+        dsp.samplers.remove(curTag)
         curTag = next.tag
         curSource = next
         preloaded = null
@@ -637,6 +680,7 @@ class ExoEngine(
             preloadMode = PreloadMode.None
             lastReported = null
             dsp.gains.remove(finished)
+            dsp.samplers.remove(finished)
             if (next != null && next.tag == newTag) deck.exo.playbackParameters = PlaybackParameters(next.speed, 1f)
             // Drop the finished item from the playlist (posted: not from inside ExoPlayer's callback).
             handler.post {
@@ -651,8 +695,9 @@ class ExoEngine(
             val tag = tagOfError(deck, error)
             val local = (if (tag == preloaded?.tag) preloaded else curSource)?.kind == EngineSource.Kind.Local
             val kind = classify(error, local)
-            val message = describe(error)
-            Log.w("audio", "deck ${deck.name}: ${error.errorCodeName} (${error.cause?.javaClass?.simpleName}: ${error.cause?.message})")
+            val addon = curSource?.isAddon == true
+            val message = if (addon) error.errorCodeName else describe(error)
+            if (!addon) Log.w("audio", "deck ${deck.name}: ${error.errorCodeName} (${error.cause?.javaClass?.simpleName}: ${error.cause?.message})")
             if (deck === fading) {
                 retireFading()
                 applyVolumes()

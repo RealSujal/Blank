@@ -166,6 +166,7 @@ class Player(
     )
 
     private var prepared: Prepared? = null
+    internal val preloadedAddonId: String? get() = prepared?.takeIf { it.source.isAddon }?.trackId
     private var prefetchTag = 0L
     private var prefetchJob: Job? = null
     private var resolveJob: Job? = null
@@ -194,6 +195,35 @@ class Player(
     /** The current item plays through [liveStreams] (internet radio) / [directStreams] (podcast episode). */
     private var live = false
     private var direct = false
+    private var activeAddon: EngineSource? = null
+
+    private fun addonSource(hit: AudioAddon.Hit, tag: Long, track: Track) = EngineSource(
+        tag = tag, kind = EngineSource.Kind.Direct, url = hit.audio.url, isAddon = true,
+        addonName = hit.provider.name, requestedTier = hit.tier,
+        durationMsHint = track.durationMs.toLong(), speed = speedFor(track), track = track,
+    )
+
+    private fun watchAddon(tag: Long, startMs: Long) {
+        scope.launch {
+            delay(4500)
+            if (currentTag == tag && activeAddon != null && statusValue == Status.Buffering &&
+                resolveAutoplay && engine.positionMs() <= startMs
+            ) startResolve(q.pos, startMs, true, bypassStreamCache = true)
+        }
+    }
+
+    fun sourcesChanged() {
+        dropPrepared()
+        preloadFailed = ""
+    }
+
+    fun switchSource(quality: AudioQuality, preferred: String? = null) {
+        if (q.current == null || currentLocal || live || direct) return
+        val at = positionMs()
+        val resume = statusValue != Status.Paused
+        dropPrepared()
+        startResolve(q.pos, at, resume, false, quality, preferred)
+    }
     private var liveTitleValue = ""
 
     // Live reconnect bookkeeping.
@@ -240,6 +270,14 @@ class Player(
     val liveTitle: StateFlow<String> = _liveTitle.asStateFlow()
     val lastError: StateFlow<PlaybackError?> = _lastError.asStateFlow()
     val source: StateFlow<CurrentSource> = _source.asStateFlow()
+    private val _facts = MutableStateFlow<StreamFacts?>(null)
+    val facts: StateFlow<StreamFacts?> = _facts.asStateFlow()
+
+    private fun refreshFormat() {
+        _facts.value = if (currentTag != 0L && currentTag == engine.currentTag &&
+            (statusValue == Status.Playing || statusValue == Status.Paused)
+        ) engine.inputFormat() else null
+    }
     val speed: StateFlow<Float> = _speed.asStateFlow()
     val volume: StateFlow<Float> = _volume.asStateFlow()
     val isLiveFlow: StateFlow<Boolean> = _isLive.asStateFlow()
@@ -315,6 +353,7 @@ class Player(
     }
 
     private fun notifyChanged() {
+        refreshFormat()
         val cur = q.current
         val snap = q.snapshot(context, queueGen)
         if (snap != _queue.value) {
@@ -334,6 +373,8 @@ class Player(
             mimeType = stream?.mimeType.orEmpty(),
             bitrateKbps = stream?.bitrateKbps ?: 0,
             source = stream?.source.orEmpty(),
+            addonName = activeAddon?.addonName.orEmpty(),
+            requestedTier = activeAddon?.requestedTier.orEmpty(),
             local = currentLocal,
             live = live,
             direct = direct,
@@ -410,6 +451,7 @@ class Player(
         }
         updatePosition()
         if (everySecond) {
+            refreshFormat()
             q.current?.let { emitProgress(it) }
             maybePrefetch()
         }
@@ -565,6 +607,17 @@ class Player(
             if (it.orderIndex == orderIndex) dropPrepared() else if (orderIndex < it.orderIndex) it.orderIndex--
         }
         notifyChanged()
+    }
+
+    /** Reject stale previews and preserve the playing item, history and duplicate queue entries. */
+    internal fun applyOrder(before: QueueSnapshot, upcoming: List<Int>): Boolean {
+        if (queue.value != before) return false
+        val first = q.pos + 1
+        if (q.order.drop(first).sorted() != upcoming.sorted()) return false
+        dropPrepared()
+        upcoming.forEachIndexed { i, slot -> q.order[first + i] = slot }
+        notifyChanged()
+        return true
     }
 
     fun move(from: Int, to: Int) {
@@ -857,11 +910,14 @@ class Player(
         if (autoplay) serviceLink?.ensureStarted()
         // Gapless handoff already prepared for exactly this slot?
         val p = prepared
-        if (p != null && p.orderIndex == q.pos && startMs == 0L) {
+        if (p != null && p.orderIndex == q.pos && startMs == 0L && p.trackId == t.id
+        ) {
             currentTag = p.tag
-            currentLocal = p.resolved == null
+            currentLocal = p.source.kind == EngineSource.Kind.Local
+            activeAddon = p.source.takeIf { it.isAddon }
             live = false
             direct = false
+            if (p.source.isAddon) watchAddon(p.tag, 0L)
             match = p.resolved?.match
             stream = p.resolved?.stream
             engine.open(p.source, 0, autoplay)
@@ -889,7 +945,8 @@ class Player(
         checkQueueLow()
     }
 
-    private fun startResolve(orderIndex: Int, startMs: Long, autoplay: Boolean, bypassStreamCache: Boolean) {
+    private fun startResolve(orderIndex: Int, startMs: Long, autoplay: Boolean, bypassStreamCache: Boolean,
+        requested: AudioQuality? = null, preferred: String? = null) {
         resolveJob?.cancel()
         val tag = ++tagCounter
         currentTag = tag
@@ -900,6 +957,8 @@ class Player(
         engine.stop() // release the previous track's buffers right away
 
         val track = q.trackAt(orderIndex)
+        activeAddon = null
+        stream = null
 
         // Internet radio: an endless stream straight from the station (no match, no duration; a start position only
         // matters to tracks, so a restored station resumes live).
@@ -968,10 +1027,25 @@ class Player(
             return
         }
 
-        val quality = qualityProvider.quality()
-        val webm = allowWebm && quality == AudioQuality.High
+        val quality = requested ?: qualityProvider.quality()
+        val webm = allowWebm && quality != AudioQuality.Normal
         val low = quality == AudioQuality.Normal
         resolveJob = scope.launch {
+            val sources = settings().audioSources
+            if (!bypassStreamCache && !low && sources.isNotEmpty()) {
+                val hit = AudioAddon.first(sources, track, quality, preferred)
+                if (tag != currentTag) return@launch
+                if (hit != null && settings().audioSources == sources) {
+                    val src = addonSource(hit, tag, track)
+                    activeAddon = src
+                    stream = null
+                    setStatus(Status.Buffering)
+                    engine.open(src, startMs, resolveAutoplay)
+                    notifyChanged()
+                    watchAddon(tag, startMs)
+                    return@launch
+                }
+            }
             val r: Result<Resolved> = if (bypassStreamCache) {
                 val cached = resolver.cachedMatch(track.id)
                 if (cached != null) resolver.stream(cached.videoId, webm, low, true).map { Resolved(cached, it) }
@@ -1052,17 +1126,18 @@ class Player(
             engine.preload(src)
             return
         }
+        val quality = qualityProvider.quality()
         val tag = ++tagCounter
         prefetchTag = tag
         prefetchJob?.cancel()
-        val quality = qualityProvider.quality()
-        val webm = allowWebm && quality == AudioQuality.High
+        val webm = allowWebm && quality != AudioQuality.Normal
         val low = quality == AudioQuality.Normal
         // Tied to the track it was issued for: any track change or slot move meanwhile rejects the result.
         val forTag = currentTag
         val forPos = q.pos
         prefetchJob = scope.launch {
-            val r = try {
+            val hit = AudioAddon.first(s.audioSources, track, quality)
+            val r = if (hit != null) null else try {
                 withContext(lowDispatcher) { resolver.resolve(track, webm, low) }
             } catch (e: CancellationException) {
                 throw e
@@ -1070,11 +1145,14 @@ class Player(
             if (prefetchTag != tag) return@launch
             prefetchTag = 0
             prefetchJob = null
-            val res = r.getOrNull() ?: return@launch // resolved again when it becomes current
+            if (settings().audioSources != s.audioSources || qualityProvider.quality() != quality) return@launch
+            val res = r?.getOrNull()
             if (currentTag != forTag || q.pos != forPos) return@launch
             // The queue may have changed meanwhile: keep it only if the same track still plays next.
             if (q.upcomingSlot() != nextPos || q.trackAt(nextPos).id != track.id) return@launch
-            val src = youtubeSource(res, tag, track).copy(crossfadeMs = crossfadeInto(nextPos))
+            val nextSource = if (hit != null) addonSource(hit, tag, track)
+                else youtubeSource(res ?: return@launch, tag, track)
+            val src = nextSource.copy(crossfadeMs = crossfadeInto(nextPos))
             prepared = Prepared(tag, nextPos, track.id, res, src)
             engine.preload(src)
             Log.d("player", "preloaded next: ${track.name}")
@@ -1144,7 +1222,8 @@ class Player(
             }
             q.pos = slot
             currentTag = next
-            currentLocal = p.resolved == null
+            currentLocal = p.source.kind == EngineSource.Kind.Local
+            activeAddon = p.source.takeIf { it.isAddon }
             match = p.resolved?.match
             stream = p.resolved?.stream
             prepared = null
@@ -1186,6 +1265,10 @@ class Player(
             return
         }
         val at = engine.positionMs()
+        if (activeAddon != null) {
+            startResolve(q.pos, at, resolveAutoplay, bypassStreamCache = true)
+            return
+        }
         if (direct) {
             // A podcast episode: a dropped / expired media URL is resolved again (it may have moved) and continues where
             // it was; anything else, or a third failure, moves on.
@@ -1326,6 +1409,7 @@ class Player(
         q.order.clear()
         q.pos = -1
         currentTag = 0
+        activeAddon = null
         live = false
         direct = false
         match = null

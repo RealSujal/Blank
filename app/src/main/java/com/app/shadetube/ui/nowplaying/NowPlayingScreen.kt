@@ -498,8 +498,16 @@ private fun FullPlayer(
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (badge != null) SourceBadge(badge)
+            val facts by player.facts.collectAsStateWithLifecycle()
+            if (facts != null || canPick) {
+                AudioInfoButton(facts, source, Modifier.weight(1f))
+            }
             if (canPick) {
+                androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                    com.app.shadetube.ui.settings.PlaybackSourceButton(source, badge)
+                }
+            } else if (badge != null && facts == null) SourceBadge(badge)
+            if (canPick && source.addonName.isEmpty()) {
                 Spacer(Modifier.width(4.dp))
                 WrongMatchButton { nav.showSourcePicker(t) }
             }
