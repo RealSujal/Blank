@@ -63,6 +63,8 @@ fun Artwork(
     shape: Shape = if (kind == ArtworkKind.Artist) CircleShape else ShadeRadius.cover,
     contentDescription: String? = null,
     alpha: Float = 1f,
+    onFailure: (() -> Unit)? = null,
+    fullCover: Boolean = false,
 ) {
     val m = modifier.then(if (size != null) Modifier.size(size) else Modifier).clip(shape).alpha(alpha)
     val placeholder = painterResource(kind.placeholder)
@@ -71,14 +73,20 @@ fun Artwork(
         return
     }
     val context = LocalContext.current
-    val fade = if (LocalReduceMotion.current) ShadeMotion.SHORT else ShadeMotion.STANDARD
-    val request = remember(url, fade) { ImageRequest.Builder(context).data(url).crossfade(fade).build() }
+    val fade = if (LocalReduceMotion.current || (size != null && size <= 64.dp)) 0 else ShadeMotion.STANDARD
+    val request = remember(url, fade, fullCover) {
+        ImageRequest.Builder(context).data(url).crossfade(fade).apply {
+            // A shared transition starts at the miniature bounds. Decode independently of that first frame.
+            if (fullCover) size(1280, 1280)
+        }.build()
+    }
     AsyncImage(
         model = request,
         contentDescription = contentDescription,
         modifier = m,
         placeholder = placeholder,
         error = placeholder,
+        onError = { onFailure?.invoke() },
         fallback = placeholder,
         contentScale = ContentScale.Crop,
     )
@@ -96,12 +104,19 @@ fun Artwork(
     alpha: Float = 1f,
 ) {
     val px = with(LocalDensity.current) { size.roundToPx() }
-    val url = remember(images, px) { images.pick(px)?.url }
+    val url = remember(images, px) { images.urlFor(px) }
     Artwork(url, modifier, kind, size, shape, contentDescription, alpha)
 }
 
 /** URL of the best image for [sizePx] (null if none). */
-fun List<CatalogImage>.urlFor(sizePx: Int): String? = pick(sizePx)?.url
+private val thumbnailSize = Regex("=w[0-9]+-h[0-9]+(?=-)")
+fun List<CatalogImage>.urlFor(sizePx: Int): String? {
+    val url = pick(sizePx)?.url ?: return null
+    if (sizePx <= 128 || !(url.startsWith("https://yt3.googleusercontent.com/") ||
+        url.startsWith("https://lh3.googleusercontent.com/"))) return url
+    val edge = when { sizePx <= 320 -> 320; sizePx <= 640 -> 640; else -> 1280 }
+    return thumbnailSize.replaceFirst(url, "=w$edge-h$edge")
+}
 
 /**
  * Cover glow (README › Kapak glow'u): a radial accent.glow → transparent gradient behind the content, centered 10 %

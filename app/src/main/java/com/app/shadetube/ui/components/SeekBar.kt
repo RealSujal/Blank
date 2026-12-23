@@ -36,7 +36,7 @@ import com.app.shadetube.ui.theme.ShadeTheme
 
 /**
  * Seek bar (COMPONENTS: İlerleme çubuğu, README): custom Canvas instead of Slider. 4dp bar: track text1 @12 % →
- * buffered accent.progressTrack → played accent; thumb 12dp, 16dp while dragging (heartPop spring). Times below
+ * buffered translucent foreground → played foreground; thumb 12dp, 16dp while dragging (heartPop spring). Times below
  * (8dp gap) in mono 12 text2. Tap or drag to seek; [onSeek] fires once on release (the bar shows the dragged
  * position meanwhile; [onScrub] reports it live, e.g. for a lyrics preview). Accessible via progress semantics with
  * a setProgress action.
@@ -50,9 +50,10 @@ fun SeekBar(
     bufferedMs: Long = 0,
     enabled: Boolean = true,
     showTimes: Boolean = true,
+    compact: Boolean = false,
     onScrub: ((Long?) -> Unit)? = null,
 ) {
-    val accent = ShadeTheme.accent
+    val foreground = if (compact) androidx.compose.ui.graphics.Color.White else ShadeTheme.extras.text1
     val x = ShadeTheme.extras
     var dragFraction by remember { mutableStateOf<Float?>(null) }
     val dur = durationMs.coerceAtLeast(0)
@@ -109,21 +110,21 @@ fun SeekBar(
                         },
                 ),
         ) {
-            val h = 4.dp.toPx()
+            val h = (if (compact) { if (dragFraction == null) 3.dp else 5.dp } else 4.dp).toPx()
             val y = (size.height - h) / 2
             val r = CornerRadius(h / 2, h / 2)
-            drawRoundRect(x.text1.copy(alpha = 0.12f), Offset(0f, y), Size(size.width, h), r)
-            if (buffered > 0f) drawRoundRect(accent.progressTrack, Offset(0f, y), Size(size.width * buffered, h), r)
-            if (played > 0f) drawRoundRect(accent.accent, Offset(0f, y), Size(size.width * played, h), r)
+            drawRoundRect(if (compact) foreground.copy(alpha = .28f) else x.text1.copy(alpha = 0.12f), Offset(0f, y), Size(size.width, h), r)
+            if (!compact && buffered > 0f) drawRoundRect(foreground.copy(alpha = .15f), Offset(0f, y), Size(size.width * buffered, h), r)
+            if (played > 0f) drawRoundRect(foreground, Offset(0f, y), Size(size.width * played, h), r)
             if (enabled) {
-                val t = thumb.toPx()
-                drawCircle(accent.accent, t / 2, Offset((size.width * played).coerceIn(t / 2, size.width - t / 2), size.height / 2))
+                val t = (if (compact && dragFraction == null) 8.dp else thumb).toPx().coerceAtMost(size.width)
+                drawCircle(foreground, t / 2, Offset((size.width * played).coerceIn(t / 2, size.width - t / 2), size.height / 2))
             }
         }
         if (showTimes) {
             // the 24dp touch strip already leaves the 8dp gap below the 4dp bar
             Row(Modifier.fillMaxWidth()) {
-                val style = ShadeMono.medium.copy(fontSize = 12.sp)
+                val style = if (compact) androidx.compose.material3.MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp) else ShadeMono.medium.copy(fontSize = 12.sp)
                 Text(formatDuration(shownPos), style = style, color = x.text2)
                 Spacer(Modifier.weight(1f))
                 Text(formatDuration(dur), style = style, color = x.text2)

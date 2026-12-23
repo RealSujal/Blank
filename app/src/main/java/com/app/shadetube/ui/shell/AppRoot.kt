@@ -2,6 +2,12 @@ package com.app.shadetube.ui.shell
 
 import androidx.compose.foundation.layout.add
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.activity.compose.BackHandler
@@ -137,6 +143,33 @@ fun AppRoot(onSpotifyLogin: () -> Unit) {
     val rail = layout.useRail
     CompositionLocalProvider(LocalNavigator provides shell, LocalWindowLayout provides layout) {
         SharedTransitionLayout(Modifier.fillMaxSize().background(x.surface0)) {
+            val collapsed = remember(entry, hasTrack, shell.nowPlayingOpen) { mutableStateOf(false) }
+            val slide = androidx.compose.animation.core.animateFloatAsState(
+                if (collapsed.value && !reduce && !rail && hasTrack) 1f else 0f,
+                animationSpec = androidx.compose.animation.core.tween(durationMillis = 190),
+                label = "floating navigation"
+            )
+            val scroll = remember(collapsed) {
+                object : NestedScrollConnection {
+                    var travel = 0f
+                    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                        if (source == NestedScrollSource.UserInput && available.y > 4f) {
+                            collapsed.value = false
+                            travel = 0f
+                        }
+                        return Offset.Zero
+                    }
+                    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                        if (source == NestedScrollSource.UserInput && consumed.y != 0f) {
+                            if (travel * consumed.y < 0f) travel = 0f
+                            travel += consumed.y
+                            if (travel < -60f) collapsed.value = true
+                            if (travel > 18f || available.y > 0f) collapsed.value = false
+                        }
+                        return Offset.Zero
+                    }
+                }
+            }
             Box(Modifier.fillMaxSize()) {
                 val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                 val bottom = when {
@@ -146,7 +179,7 @@ fun AppRoot(onSpotifyLogin: () -> Unit) {
                 // The nav host keeps its place in the tree whatever the layout (rotating / unfolding keeps every stack).
                 Box(
                     Modifier
-                        .fillMaxSize()
+                        .fillMaxSize().nestedScroll(scroll)
                         .then(
                             if (rail) Modifier
                                 .windowInsetsPadding(WindowInsets.displayCutout.union(WindowInsets.navigationBars).only(WindowInsetsSides.Horizontal))
@@ -190,7 +223,7 @@ fun AppRoot(onSpotifyLogin: () -> Unit) {
                         },
                     )
                 } else {
-                    Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().graphicsLayer { translationY = 62.dp.toPx() * slide.value }, horizontalAlignment = Alignment.CenterHorizontally) {
                         AnimatedVisibility(
                             visible = hasTrack && !shell.nowPlayingOpen,
                             enter = fadeIn(tween(ShadeMotion.STANDARD)) + expandVertically(expandFrom = Alignment.Top),
@@ -201,11 +234,11 @@ fun AppRoot(onSpotifyLogin: () -> Unit) {
                                 // Medium windows: the bar stays; the mini player does not stretch across the whole width.
                                 modifier = Modifier
                                     .widthIn(max = 720.dp)
-                                    .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+                                    .padding(start = 8.dp, end = 8.dp, bottom = 4.dp),
                                 coverModifier = sharedCover(this@SharedTransitionLayout, this, reduce),
                             )
                         }
-                        NavBar(shell)
+                        Box(Modifier.graphicsLayer { alpha = 1f - slide.value }) { NavBar(shell) }
                     }
                 }
 
@@ -214,7 +247,7 @@ fun AppRoot(onSpotifyLogin: () -> Unit) {
                     enter = if (reduce) fadeIn(tween(ShadeMotion.SHORT))
                     else slideInVertically(ShadeMotion.emphasizedTween()) { it / 3 } + fadeIn(tween(ShadeMotion.STANDARD)),
                     exit = if (reduce) fadeOut(tween(ShadeMotion.SHORT))
-                    else slideOutVertically(ShadeMotion.standardTween()) { it / 3 } + fadeOut(tween(ShadeMotion.STANDARD)),
+                    else slideOutVertically(tween(300)) { it },
                 ) {
                     NowPlayingScreen(
                         panel = shell.nowPlayingPanel,

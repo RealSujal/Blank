@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -121,6 +122,7 @@ internal fun QueuePanel(nestedScroll: NestedScrollConnection, bottomPadding: Dp)
     val smart = AppGraph.smartShuffle
     val accent = ShadeTheme.accent
     val x = ShadeTheme.extras
+    val config by com.app.shadetube.core.SettingsStore.flow.collectAsStateWithLifecycle()
     val snap by player.queue.collectAsStateWithLifecycle()
     val status by player.status.collectAsStateWithLifecycle()
     val downloads by AppGraph.downloads.state.collectAsStateWithLifecycle()
@@ -128,14 +130,14 @@ internal fun QueuePanel(nestedScroll: NestedScrollConnection, bottomPadding: Dp)
     val done = remember(downloads) { downloads.items.filter { it.state == DlState.Done }.mapTo(HashSet()) { it.track.id } }
     val isPlaying = status == Status.Playing || status == Status.Buffering
     val listState = rememberLazyListState()
-    val reorder = remember(listState) { ReorderState(listState) }
+    val reorder = remember(listState, snap) { ReorderState(listState) }
     var showRecent by rememberSaveable { mutableStateOf(false) }
 
     val pos = snap.currentOrderIndex
     val first = if (pos < 0) 0 else pos + 1
     val upcomingItems = remember(snap) { snap.order.drop(first) }
     if (reorder.draggingKey == null) reorder.order = upcomingItems
-    val shown = reorder.order
+    val shown = if (reorder.draggingKey == null) upcomingItems else reorder.order
     val scope = rememberCoroutineScope()
     var preview by remember(snap) { mutableStateOf<SmartOrder.Plan?>(null) }
     preview?.let { plan ->
@@ -178,6 +180,13 @@ internal fun QueuePanel(nestedScroll: NestedScrollConnection, bottomPadding: Dp)
         state = listState,
         contentPadding = PaddingValues(bottom = bottomPadding),
     ) {
+        item("modes") {
+            QueueModes(when {
+                !snap.shuffle -> com.app.shadetube.playback.features.SmartShuffle.Mode.Off
+                config.smartShuffle -> com.app.shadetube.playback.features.SmartShuffle.Mode.Smart
+                else -> com.app.shadetube.playback.features.SmartShuffle.Mode.Shuffle
+            }, snap.repeat, { smart.cycleMode() }, { player.cycleRepeat() })
+        }
         if (current != null) {
             item("h_now") { SectionLabel(stringResource(R.string.queue_now_playing)) }
             item("now") {
@@ -223,10 +232,10 @@ internal fun QueuePanel(nestedScroll: NestedScrollConnection, bottomPadding: Dp)
                 )
             }
         }
-        items(shown, key = { KEY_UPCOMING + it }) { itemIndex ->
+        itemsIndexed(shown, key = { _, slot -> KEY_UPCOMING + slot }) { index, itemIndex ->
             val key = KEY_UPCOMING + itemIndex
-            val t = snap.items.getOrNull(itemIndex) ?: return@items
-            val orderPos = first + shown.indexOf(itemIndex)
+            val t = snap.items.getOrNull(itemIndex) ?: return@itemsIndexed
+            val orderPos = first + index
             val dragging = reorder.draggingKey == key
             val blocked = remember(t.id, blockRev) { AppGraph.blacklist.isBlocked(t) }
             Box(
@@ -235,7 +244,11 @@ internal fun QueuePanel(nestedScroll: NestedScrollConnection, bottomPadding: Dp)
                     .graphicsLayer { translationY = if (dragging) reorder.offset else 0f }
                     .then(if (dragging) Modifier else Modifier.animateItem()),
             ) {
-                SwipeToDeleteBox(onDelete = { remove(orderPos, t) }, enabled = !dragging) {
+                SwipeToDeleteBox(onDelete = {
+                    val current = player.queue.value
+                    val at = current.order.indexOf(itemIndex)
+                    if (at > current.currentOrderIndex && current.items.getOrNull(itemIndex) == t) remove(at, t)
+                }, enabled = reorder.draggingKey == null) {
                     val strip = accent.container
                     TrackRow(
                         t,
@@ -256,7 +269,7 @@ internal fun QueuePanel(nestedScroll: NestedScrollConnection, bottomPadding: Dp)
                             Box(
                                 Modifier
                                     .size(40.dp, 48.dp)
-                                    .pointerInput(key) {
+                                    .pointerInput(key, reorder) {
                                         detectDragGestures(
                                             onDragStart = { reorder.start(key, itemIndex) },
                                             onDrag = { change, amount -> change.consume(); reorder.drag(amount.y) },

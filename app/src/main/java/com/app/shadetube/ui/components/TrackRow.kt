@@ -97,10 +97,8 @@ fun TrackRow(
     val accent = ShadeTheme.accent
     val x = ShadeTheme.extras
     val reduce = ShadeTheme.reduceMotion
-    val scale by animateFloatAsState(
-        if (dragging) 1.02f else 1f, ShadeMotion.orReduced(ShadeMotion.dragRelease()), label = "dragScale",
-    )
-    val elevation by animateDpAsState(if (dragging) 6.dp else 0.dp, tween(ShadeMotion.STANDARD), label = "dragElev")
+    val scale = if (dragging) 1.02f else 1f
+    val elevation = if (dragging) 6.dp else 0.dp
     val rowShape = RoundedCornerShape(if (dragging) 20.dp else 0.dp)
     val moreCd = stringResource(R.string.common_more_cd)
     val addCd = stringResource(R.string.playlist_suggested_add_cd)
@@ -112,10 +110,9 @@ fun TrackRow(
     }
     Row(
         modifier
-            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .then(if (scale == 1f) Modifier else Modifier.graphicsLayer { scaleX = scale; scaleY = scale })
             .then(if (elevation > 0.dp && !reduce) Modifier.shadow(elevation, rowShape) else Modifier)
-            .clip(rowShape)
-            .background(if (dragging) x.surface3 else Color.Transparent)
+            .then(if (dragging) Modifier.clip(rowShape).background(x.surface3) else Modifier)
             .combinedClickable(enabled = enabled, onLongClick = onLongClick, onClick = onClick)
             .semantics { if (actions.isNotEmpty()) customActions = actions }
             .fillMaxWidth()
@@ -220,7 +217,7 @@ fun TrackRow(
         subtitle = track.artistLine,
         artworkUrl = url,
         modifier = modifier,
-        duration = if (track.durationMs > 0) formatDuration(track.durationMs.toLong()) else null,
+        duration = remember(track.durationMs) { if (track.durationMs > 0) formatDuration(track.durationMs.toLong()) else null },
         isCurrent = isCurrent,
         isPlaying = isPlaying,
         suggested = track.recommended,
@@ -265,6 +262,7 @@ fun SwipeToDeleteBox(
     val x = ShadeTheme.extras
     val scope = rememberCoroutineScope()
     val offset = remember { Animatable(0f) }
+    val delete = androidx.compose.runtime.rememberUpdatedState(onDelete)
     val release = ShadeMotion.orReduced(ShadeMotion.dragRelease<Float>())
     val removeCd = stringResource(R.string.track_remove_cd)
     BoxWithConstraints(
@@ -290,7 +288,7 @@ fun SwipeToDeleteBox(
                     onDragStopped = { velocity ->
                         if (-offset.value > width * 0.4f || velocity < -2000f) {
                             offset.animateTo(-width, tween(ShadeMotion.STANDARD, easing = ShadeMotion.standard))
-                            onDelete()
+                            delete.value()
                             offset.snapTo(0f)
                         } else {
                             offset.animateTo(0f, release)

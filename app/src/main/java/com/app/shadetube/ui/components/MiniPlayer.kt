@@ -90,13 +90,16 @@ fun MiniPlayer(
     onSkipPrevious: (() -> Unit)? = null,
     onExpand: (() -> Unit)? = null,
     coverModifier: Modifier = Modifier,
+    explicit: Boolean = false,
     backdrop: Boolean = true,
 ) {
     val accent = ShadeTheme.accent
     val x = ShadeTheme.extras
     val reduce = ShadeTheme.reduceMotion
-    val shape = ShadeRadius.miniPlayer
-    val blurred = backdrop && miniPlayerBackdropSupported && !artworkUrl.isNullOrEmpty()
+    val output = com.app.shadetube.ui.nowplaying.rememberOutputLabel()
+    val green = androidx.compose.ui.graphics.Color(0xff1ed760)
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+    val blurred = false // Keep the floating player off the GPU blur path during scrolling.
     val scope = rememberCoroutineScope()
     val offset = remember { Animatable(0f) }
     val verticalDrag = remember { mutableFloatStateOf(0f) }
@@ -105,19 +108,16 @@ fun MiniPlayer(
     val openCd = stringResource(R.string.player_open_cd)
     val nextCd = stringResource(R.string.player_next_cd)
     val prevCd = stringResource(R.string.player_prev_cd)
-    val glowColor = accent.accent.copy(alpha = 0.45f)
+    val glowColor = x.scrim.copy(alpha = .22f)
 
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
-            .height(64.dp)
-            .then(
-                if (reduce) Modifier
-                else Modifier.shadow(16.dp, shape, clip = false, ambientColor = glowColor, spotColor = glowColor),
-            )
+            .height(54.dp)
+
             .clip(shape)
-            .then(if (blurred) Modifier else Modifier.background(x.miniPlayerSurface))
-            .border(1.dp, accent.accent.copy(alpha = 0.25f), shape)
+            .then(if (blurred) Modifier else Modifier.background(androidx.compose.ui.graphics.lerp(x.miniPlayerSurface, com.app.shadetube.ui.theme.LocalArtworkColor.current, .22f)))
+            .border(1.dp, x.text1.copy(alpha = .16f), shape)
             .semantics {
                 customActions = buildList {
                     onSkipNext?.let { add(CustomAccessibilityAction(nextCd) { it(); true }) }
@@ -140,7 +140,7 @@ fun MiniPlayer(
         val width = constraints.maxWidth.toFloat()
         val canSwipe = onSkipNext != null || onSkipPrevious != null
         Row(
-            Modifier.fillMaxSize().padding(start = 8.dp, end = 12.dp),
+            Modifier.fillMaxSize().padding(start = 14.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
@@ -180,15 +180,21 @@ fun MiniPlayer(
                     .graphicsLayer { alpha = 1f - (abs(offset.value) / width).coerceIn(0f, 1f) * 0.8f },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Artwork(artworkUrl, coverModifier, kind = artworkKind, size = 48.dp)
+                Artwork(artworkUrl, coverModifier, kind = artworkKind, size = 36.dp, shape = androidx.compose.foundation.shape.RoundedCornerShape(9.dp))
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (explicit) {
+                            ShadeIcon(R.drawable.ic_explicit, androidx.compose.ui.res.stringResource(R.string.track_explicit_cd), tint = x.text2, size = 14.dp)
+                            Spacer(Modifier.width(4.dp))
+                        }
+                        Text(
+                            if (output.second) "$title · $artist" else title, style = MaterialTheme.typography.titleSmall.copy(lineHeight = 18.sp), color = x.text1,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                     Text(
-                        title, style = MaterialTheme.typography.titleSmall.copy(lineHeight = 18.sp), color = x.text1,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        artist, style = MaterialTheme.typography.bodySmall, color = x.text2,
+                        if (output.second) output.first else artist, style = MaterialTheme.typography.bodySmall, color = if (output.second) green else x.text2,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -199,14 +205,16 @@ fun MiniPlayer(
                 Spacer(Modifier.width(4.dp))
             } else {
                 Spacer(Modifier.width(8.dp))
-                NowPlayingBars(isPlaying && !isBuffering, Modifier.padding(end = 4.dp))
+
             }
+            if (output.second) ShadeIcon(R.drawable.ic_headphones, output.first, tint = green, size = 24.dp)
             PlayPauseButton(isPlaying, onPlayPause, size = 48, iconSize = 26)
+            if (onSkipNext != null) ShadeIconButton(R.drawable.ic_next, nextCd, onSkipNext, size = 48.dp)
         }
         if (!isLive || isBuffering) {
             LinearProgress(
-                progress = if (isBuffering) null else progress,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 8.dp),
+                progress = progress,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 32.dp),
                 height = 2.dp,
             )
         }
@@ -263,7 +271,7 @@ fun RailMiniPlayer(
     val reduce = ShadeTheme.reduceMotion
     val shape = ShadeRadius.miniPlayer
     val blurred = miniPlayerBackdropSupported && !artworkUrl.isNullOrEmpty()
-    val glowColor = accent.accent.copy(alpha = 0.45f)
+    val glowColor = x.scrim.copy(alpha = .22f)
     val openCd = stringResource(R.string.player_open_cd)
     val coverSize = if (compact) 44.dp else 56.dp
     Box(
@@ -271,8 +279,8 @@ fun RailMiniPlayer(
             .width(coverSize + 8.dp)
             .then(if (reduce) Modifier else Modifier.shadow(12.dp, shape, clip = false, ambientColor = glowColor, spotColor = glowColor))
             .clip(shape)
-            .then(if (blurred) Modifier else Modifier.background(x.miniPlayerSurface))
-            .border(1.dp, accent.accent.copy(alpha = 0.25f), shape)
+            .then(if (blurred) Modifier else Modifier.background(androidx.compose.ui.graphics.lerp(x.miniPlayerSurface, com.app.shadetube.ui.theme.LocalArtworkColor.current, .22f)))
+            .border(1.dp, x.text1.copy(alpha = .16f), shape)
             .semantics(mergeDescendants = false) { contentDescription = "$title, $artist" },
     ) {
         if (blurred) Box(Modifier.matchParentSize()) { MiniPlayerBackdrop(artworkUrl) }
@@ -290,7 +298,7 @@ fun RailMiniPlayer(
             if (isLive && !isBuffering) {
                 LiveBadge(Modifier.padding(vertical = 1.dp))
             } else {
-                LinearProgress(if (isBuffering) null else progress, Modifier.width(coverSize - 8.dp), height = 2.dp)
+                LinearProgress(progress, Modifier.width(coverSize - 8.dp), height = 2.dp)
             }
             PlayPauseButton(isPlaying, onPlayPause, size = if (compact) 40 else 48, iconSize = 24)
         }
@@ -317,7 +325,7 @@ fun MiniPlayer(
     val url = remember(track.album.images, px) { track.album.images.urlFor(px) }
     MiniPlayer(
         track.name, track.artistLine, url, isPlaying, progress, onClick, onPlayPause, modifier, isBuffering, isLive,
-        ArtworkKind.Track, onSkipNext, onSkipPrevious, onExpand, coverModifier,
+        ArtworkKind.Track, onSkipNext, onSkipPrevious, onExpand, coverModifier, explicit = track.explicitContent,
     )
 }
 

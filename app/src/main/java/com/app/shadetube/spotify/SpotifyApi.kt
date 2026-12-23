@@ -80,6 +80,68 @@ class SpotifyApi {
         this.spDc = spDc
     }
 
+    suspend fun uploadCover(uri: String, jpeg: ByteArray): Int = withContext(AppDispatchers.io) {
+        val id = uri.removePrefix("spotify:playlist:")
+        require(Regex("[A-Za-z0-9]{22}").matches(id) && jpeg.size in 1..192000)
+        try {
+            val headers = listOf("Authorization" to "Bearer " + credentials().first,
+                "Accept" to "application/json", "User-Agent" to SPOTIFY_USER_AGENT,
+                "Origin" to "https://open.spotify.com", "Referer" to "https://open.spotify.com/")
+            val response = Http.await(HttpRequest("https://image-upload.spotify.com/v4/playlist",
+                "POST", headers, jpeg, "image/jpeg"))
+            if (!response.isSuccess) return@withContext response.status
+            registerCover(id, parseJsonOrNull(response.body)) { path, body ->
+                playlistService("POST", path, body)
+            }
+            204
+        } catch (error: ApiError) { error.status }
+    }
+
+    internal suspend fun registerCover(id: String, upload: JsonElement?, post: suspend (String, JsonElement) -> JsonElement) {
+        val token = SpJson.str(upload, "uploadToken")
+        if (token.isBlank()) throw ApiError(502, "Missing upload token")
+        val registration = post("/playlist/$id/register-image", jsonOf("uploadToken" to token))
+        val picture = SpJson.str(registration, "picture")
+        if (picture.isBlank()) throw ApiError(502, "Missing picture")
+        val attributes = jsonOf("values" to jsonOf("picture" to picture))
+        val op = jsonOf("kind" to "UPDATE_LIST_ATTRIBUTES",
+            "updateListAttributes" to jsonOf("newAttributes" to attributes))
+        post("/playlist/$id/changes", listChanges(jsonArrayOf(op)))
+    }
+
+    /** Check the same snapshot either side of paging before moving any positions. */
+    suspend fun reorderPlaylist(uri: String, original: List<String>, desired: List<Int>) = withContext(AppDispatchers.io) {
+        val id = uri.removePrefix("spotify:playlist:")
+        require(id.matches(Regex("[A-Za-z0-9]{22}")))
+        require(original.none { it.isBlank() } && original.distinct().size == original.size)
+        require(desired.sorted() == original.indices.toList())
+        val url = "https://api.spotify.com/v1/playlists/$id"
+        suspend fun snapshot(change: JsonElement? = null): String {
+            val auth = listOf("Authorization" to "Bearer " + credentials().first)
+            val request = if (change == null) HttpRequest("$url?fields=snapshot_id", "GET", auth)
+                else HttpRequest("$url/items", "PUT", auth, change.toString().toByteArray(), "application/json")
+            val body = Http.await(request).requireSuccess().body
+            return org.json.JSONObject(body).getString("snapshot_id").also { check(it.isNotBlank()) }
+        }
+        var revision = snapshot()
+        var offset = 0
+        while (offset < original.size) {
+            val page = playlistTracks(uri, offset, 100).page
+            check(page.total == original.size && page.items.isNotEmpty())
+            check(page.items.map { it.uid } == original.subList(offset, offset + page.items.size))
+            offset += page.items.size
+        }
+        check(snapshot() == revision)
+        val order = original.indices.toMutableList()
+        for ((to, item) in desired.withIndex()) {
+            if (order[to] == item) continue
+            val from = order.indexOf(item)
+            revision = snapshot(jsonOf("range_start" to from, "insert_before" to to,
+                "range_length" to 1, "snapshot_id" to revision))
+            order.add(to, order.removeAt(from))
+        }
+    }
+
     fun hasCredentials(): Boolean = synchronized(lock) { accessToken.isNotEmpty() }
 
     fun username(): String = synchronized(lock) { username }
@@ -196,7 +258,7 @@ class SpotifyApi {
         val path = if (url.startsWith(host)) url.substring(host.length) else url
         val where = "$method " + path.substringBefore('?')
         if (!resp.isSuccess) {
-            if (resp.status != quietStatus) Log.w(TAG, "spclient $where HTTP ${resp.status} body=${resp.body.take(500)}")
+            if (resp.status != quietStatus) Log.w(TAG, "spclient $where HTTP ${resp.status}")
             throw ApiError(resp.status, "Spotify $where HTTP ${resp.status}")
         }
         if (resp.body.isEmpty()) return JsonNull

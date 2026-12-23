@@ -64,6 +64,7 @@ fun AccentWash(modifier: Modifier = Modifier, color: Color = ShadeTheme.accent.a
 fun CollectionHero(
     cover: @Composable () -> Unit,
     title: String,
+    album: Boolean = false,
     modifier: Modifier = Modifier,
     overline: String? = null,
     owner: (@Composable () -> Unit)? = null,
@@ -71,9 +72,23 @@ fun CollectionHero(
     description: String? = null,
 ) {
     val x = ShadeTheme.extras
+    if (album) {
+        Column(modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.size(236.dp).coverShadow(16.dp, RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp))) { cover() }
+            Spacer(Modifier.height(18.dp))
+            Text(title, style = ShadeTextStyles.heroTitle, color = x.text1, maxLines = 3,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center, overflow = TextOverflow.Ellipsis)
+            owner?.invoke()
+            val details = listOfNotNull(overline, meta).filter { it.isNotBlank() }.joinToString(" · ")
+            if (details.isNotBlank()) Text(details, Modifier.padding(top = 6.dp), color = x.text2,
+                style = MaterialTheme.typography.bodySmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            if (!description.isNullOrBlank()) Text(description, color = x.text2, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        }
+        return
+    }
     Column(modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
-            Box(Modifier.size(148.dp).coverGlow(spread = 0.9f).coverShadow(24.dp, ShadeRadius.cover)) { cover() }
+            Box(Modifier.size(148.dp)) { cover() }
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 if (!overline.isNullOrEmpty()) {
@@ -100,7 +115,7 @@ fun CollectionHero(
 
 /** Owner line: avatar 20 (initial) + 13/600 name + optional mono badge ("Spotify"). */
 @Composable
-fun OwnerLine(name: String, badge: String?, onClick: (() -> Unit)? = null) {
+fun OwnerLine(name: String, badge: String?, avatar: String? = "", onClick: (() -> Unit)? = null) {
     val x = ShadeTheme.extras
     Row(
         Modifier
@@ -110,16 +125,10 @@ fun OwnerLine(name: String, badge: String?, onClick: (() -> Unit)? = null) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (name.isNotEmpty()) {
-            Box(
-                Modifier.size(20.dp).clip(CircleShape).background(ShadeTheme.accent.accent),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    name.take(1).uppercase(uiLocale()), style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                    color = ShadeTheme.accent.onAccent,
-                )
+            if (avatar != null) {
+                com.app.shadetube.ui.components.ProfileAvatar(avatar, name, size = 20.dp)
+                Spacer(Modifier.width(6.dp))
             }
-            Spacer(Modifier.width(6.dp))
             Text(
                 name, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
                 color = x.text1, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -134,10 +143,12 @@ fun OwnerLine(name: String, badge: String?, onClick: (() -> Unit)? = null) {
 @Composable
 fun PlayShuffleRow(playing: Boolean, enabled: Boolean, onPlay: () -> Unit, onShuffle: () -> Unit, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        PrimaryButton(
-            stringResource(if (playing) R.string.player_pause_cd else R.string.action_play), onPlay, Modifier.weight(1f),
-            enabled = enabled, icon = if (playing) R.drawable.ic_pause else R.drawable.ic_play,
-        )
+        androidx.compose.material3.Button(onPlay, Modifier.weight(1f).height(48.dp), enabled = enabled,
+            colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFF20D760), contentColor = Color.Black)) {
+            com.app.shadetube.ui.components.ShadeIcon(if (playing) R.drawable.ic_pause else R.drawable.ic_play, null, tint = Color.Black)
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(if (playing) R.string.player_pause_cd else R.string.action_play))
+        }
         SecondaryButton(
             stringResource(R.string.action_shuffle), onShuffle, Modifier.weight(1f), enabled = enabled,
             icon = R.drawable.ic_shuffle,
@@ -151,14 +162,12 @@ data class ChipSpec(val label: String, val icon: Int?, val selected: Boolean, va
 /** Chip row 36 (spacing 8, scrolls horizontally). */
 @Composable
 fun ChipRow(chips: List<ChipSpec>, modifier: Modifier = Modifier) {
-    LazyRow(
-        modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 20.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        items(chips.size) { i ->
-            val c = chips[i]
-            ShadeFilterChip(c.label, c.selected, c.onClick, leadingIcon = c.icon)
+    Row(modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceAround) {
+        chips.forEach { c ->
+            c.icon?.let { icon ->
+                com.app.shadetube.ui.components.ShadeIconButton(icon, c.label, c.onClick,
+                    tint = if (c.selected) ShadeTheme.accent.accent else ShadeTheme.extras.text2, size = 48.dp)
+            }
         }
     }
 }
