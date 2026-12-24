@@ -83,7 +83,7 @@
     <string name="settings_lufs">%1$d LUFS</string>
     <string name="settings_transitions">Geçişler</string>
     <string name="settings_crossfade_off">Kapalı</string>
-    <string name="settings_crossfade_sub">0 = boşluksuz geçiş</string>
+    <string name="settings_crossfade_sub">Kapalıyken ve albüm sırasındaki parçalarda boşluksuz geçiş. Çapraz geçiş için 1× hız gerekir.</string>
     <string name="settings_speed_music">Müzik hızı</string>
     <string name="settings_speed_podcast">Podcast hızı</string>
     <string name="settings_language_system">Sistem dili</string>

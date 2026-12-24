@@ -9,6 +9,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AudioAddonTest {
+    @Test fun onlyJioIsBundledBeforeYoutube() {
+        val spotify = track.copy(id = "spotify:track:one")
+        val sources = AudioAddon.sources(Settings(), spotify)
+        assertEquals(AudioAddon.JIO, sources.single().secret)
+        assertEquals(listOf(AudioQuality.High), AudioAddon.qualities(sources.single()))
+        assertTrue(AudioAddon.sources(Settings(jioSaavn = false), spotify).isEmpty())
+        assertTrue(AudioAddon.sources(Settings(), track).isEmpty())
+    }
+
     @Test fun saavnOnlyAcceptsMatchingCdnStreams() {
         val song = Track(id = "spotify:track:one", name = "Demo", artists = listOf(ArtistRef(name = "Band")), durationMs = 180000)
         val raw = """{"data":{"results":[{"name":"Demo","duration":180,"artists":{"primary":[{"name":"Band"}]},"downloadUrl":[{"quality":"320kbps","url":"https://aac.saavncdn.com/test"}]}]}}"""

@@ -264,7 +264,7 @@
     <string name="settings_preload_next">Preload next song</string>
     <string name="settings_skip_sponsor">Skip sponsors / intros</string>
     <string name="settings_smart_shuffle">Smart shuffle</string>
-    <string name="settings_autoplay_similar">Keep playing similar songs when the queue ends</string>
+    <string name="settings_autoplay_similar">Autoplay similar songs when the queue ends</string>
     <string name="settings_fallback_source">Fallback audio source</string>
     <string name="settings_sound">Sound</string>
     <string name="settings_crossfade">Crossfade</string>

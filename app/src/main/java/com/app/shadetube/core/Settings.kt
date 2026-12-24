@@ -61,7 +61,7 @@ data class Settings(
 
     // Appearance
     val accentMode: AccentMode = AccentMode.Dynamic,
-    val fixedAccent: String = "#DDFF47",
+    val fixedAccent: String = "#FF5050",
     val theme: ThemeMode = ThemeMode.Dark,
     val reduceMotion: Boolean = false,
     /** Android: Library shows covers in a 2-column grid instead of the list. */

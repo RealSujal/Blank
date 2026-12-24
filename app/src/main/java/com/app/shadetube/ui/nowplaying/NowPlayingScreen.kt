@@ -347,7 +347,7 @@ fun NowPlayingScreen(panel: NowPlayingPanel, panelRequest: Int, onClose: () -> U
                 if (kind == ItemKind.Song && f > .96f) {
                     val context = LocalContext.current
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        val green = Color(0xff1ed760)
+                        val green = Color(0xffff5050)
                         ShadeIconButton(if (route.second) R.drawable.ic_headphones else R.drawable.ic_speaker,
                             "Connect", { showOutput = true }, tint = green, size = 40.dp)
                         Text(route.first, Modifier.weight(1f).clickable { showOutput = true }, color = green,
@@ -602,7 +602,7 @@ private fun FullPlayer(
                 if (picker) com.app.shadetube.ui.sheets.SavedInSheet(t) { picker = false }
                 val toggle = { picker = true }
                 Box(Modifier.size(48.dp).clickable(onClick = toggle), contentAlignment = Alignment.Center) {
-                    val green = Color(0xff1ed760)
+                    val green = Color(0xffff5050)
                     val circle = androidx.compose.foundation.shape.CircleShape
                     val disc = if (liked) Modifier.background(green, circle) else Modifier.border(2.dp, Color.White, circle)
                     Box(disc.size(28.dp), contentAlignment = Alignment.Center) {

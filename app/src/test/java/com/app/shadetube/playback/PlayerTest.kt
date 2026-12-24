@@ -184,6 +184,22 @@ class PlayerTest {
     }
 
     @Test
+    fun changingFadeRefreshesAlreadyPreparedTrack() {
+        val flow = kotlinx.coroutines.flow.MutableStateFlow(settings)
+        player.observeSettings(flow)
+        player.playContext(listOf(T("f", 20000), T("g", 20000)), 0, PlayContext("fade", "Test"))
+        run()
+        advance(1100)
+        for (seconds in listOf(4, 12, 0)) {
+            settings = settings.copy(crossfadeSec = seconds, preloadNext = true)
+            flow.value = settings
+            run()
+            assertEquals(seconds * 1000, engine.preloaded!!.crossfadeMs)
+        }
+        assertEquals(1, engine.opened.size)
+    }
+
+    @Test
     fun prefetchGaplessAndCrossfade() {
         settings = settings.copy(crossfadeSec = 2)
         player.playContext(listOf(T("f", 5000), T("g", 5000)), 0, PlayContext("xfade", "Test"))
@@ -405,6 +421,22 @@ class PlayerTest {
         engine.fail(EngineErrorKind.UnsupportedFormat)
         run()
         assertEquals(PlaybackError.StationUnsupported, player.lastError.value)
+    }
+
+    @Test
+    fun autoplayFallsBackToArtistWhenRadioIsEmpty() {
+        val api = object : com.app.shadetube.playback.features.RadioSource {
+            override val available = true
+            override suspend fun radioPlaylist(seedUri: String) = ""
+            override suspend fun playlistTracks(uri: String, offset: Int, limit: Int) = emptyList<Track>()
+            override suspend fun artistTracks(uri: String) = listOf(T("spotify:track:A"), T("spotify:track:B"), T("spotify:track:B"))
+        }
+        val radio = com.app.shadetube.playback.features.Radio(player, api, scope, { false }, endlessEnabled = { true })
+        player.onQueueLow = { radio.endlessCheck(fromPlayer = true) }
+        val song = T("spotify:track:A").copy(artists = listOf(ArtistRef("spotify:artist:X", "Tester")))
+        player.playContext(listOf(song), 0, PlayContext("one", "One"))
+        run()
+        assertEquals(listOf("spotify:track:A", "spotify:track:B"), player.items.map { it.id })
     }
 
     @Test

@@ -97,7 +97,7 @@ internal fun TransportRow(
             val player = com.app.shadetube.AppGraph.player
             val queue = player.queue.collectAsState().value
             ShadeIconButton(R.drawable.ic_shuffle, "Shuffle", { player.setShuffle(!queue.shuffle) },
-                tint = if (queue.shuffle) androidx.compose.ui.graphics.Color(0xff1ed760) else x.text1, size = 44.dp)
+                tint = if (queue.shuffle) androidx.compose.ui.graphics.Color(0xffff5050) else x.text1, size = 44.dp)
         }
         ShadeIconButton(R.drawable.ic_prev, stringResource(R.string.player_prev_cd), onPrev, tint = x.text1, size = 56.dp, iconSize = 36.dp)
         ShadeIconButton(if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play,

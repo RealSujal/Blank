@@ -104,7 +104,7 @@ data class ShadeExtras(
     }
 }
 
-val LocalArtworkColor = androidx.compose.runtime.compositionLocalOf { Color(0xff1ed760) }
+val LocalArtworkColor = androidx.compose.runtime.compositionLocalOf { Color(0xffff5050) }
 val LocalShadeAccent = staticCompositionLocalOf { ShadeAccent.from(clampAccent(BrandAmber, true, ShadeDark.accentFallback), ShadeDark.surface1) }
 val LocalShadeExtras = staticCompositionLocalOf { ShadeExtras.dark() }
 
@@ -180,7 +180,7 @@ fun ShadeTubeThemeOf(
         animationSpec = if (reduceMotion) snap() else tween(ShadeMotion.ACCENT_SHIFT, easing = FastOutSlowInEasing),
         label = "accent",
     )
-    val control = if (accentMode == AccentMode.Dynamic) Color(0xff1ed760) else animated
+    val control = if (accentMode == AccentMode.Dynamic) Color(0xffff5050) else animated
     val accent = remember(control, extras) { ShadeAccent.from(control, extras.surface1) }
     val scheme = remember(accent, extras) { colorScheme(accent, extras) }
 

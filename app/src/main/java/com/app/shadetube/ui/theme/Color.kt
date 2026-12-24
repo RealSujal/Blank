@@ -4,8 +4,8 @@ import androidx.compose.ui.graphics.Color
 
 /** Desktop dark tokens with brighter tertiary labels at phone sizes. */
 object ShadeDark {
-    val surface0 = Color(0xFF121212)
-    val surface1 = Color(0xFF202020)
+    val surface0 = Color(0xFF100F0F)
+    val surface1 = Color(0xFF211E1E)
     val surface2 = Color(0xFF2A2A2A)
     val surface3 = Color(0xFF333333)
     val outline = Color(0xFF404040)
@@ -18,7 +18,7 @@ object ShadeDark {
     val onError = Color(0xFF1A0B0B)
     val warning = Color(0xFFF0B35A)
     val success = Color(0xFF6FCF97)
-    val accentFallback = Color(0xFFDDFF47)
+    val accentFallback = Color(0xFFFF5050)
 }
 
 /** Desktop light tokens with stronger small-text contrast. */
@@ -37,7 +37,7 @@ object ShadeLight {
     val onError = Color(0xFFFFFFFF)
     val warning = Color(0xFF8A5A00)
     val success = Color(0xFF2E7D4F)
-    val accentFallback = Color(0xFFAED600)
+    val accentFallback = Color(0xFFB81016)
 }
 
 /** Text on an accent fill: ink when the accent is light (OKLCH L > 0.60), else white (tokens: onAccentDark / Light). */
