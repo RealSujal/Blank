@@ -36,7 +36,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-private val green = Color(0xFFFF5050)
+private val green: Color @androidx.compose.runtime.Composable get() = com.app.shadetube.ui.theme.ShadeTheme.accent.accent
 private val card get() = Color(0xFF1C1C1E)
 private val muted = Color(0xFFADADB4)
 private val tiers = listOf("auto", "lossless", "high")

@@ -115,7 +115,7 @@ internal fun MediaVolume() {
 @Composable
 internal fun OutputPanel(label: String, song: String, headphones: Boolean, dismiss: () -> Unit, switch: () -> Unit) {
     val context = LocalContext.current
-    val green = Color(0xffff5050)
+    val green = com.app.shadetube.ui.theme.ShadeTheme.accent.accent
     val facts by com.app.shadetube.AppGraph.player.facts.collectAsState()
     ModalBottomSheet(onDismissRequest = dismiss, containerColor = Color(0xff202020),
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {

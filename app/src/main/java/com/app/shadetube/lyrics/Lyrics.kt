@@ -68,3 +68,15 @@ fun activeLine(l: Lyrics, positionMs: Int): Int {
     }
     return lo - 1
 }
+
+// Line-only LRC has no end times. Prefer explicit blank cues, otherwise bound long holds.
+internal fun previewLine(lyrics: Lyrics, positionMs: Int): Int {
+    val i = activeLine(lyrics, positionMs)
+    val line = lyrics.lines.getOrNull(i) ?: return -1
+    if (line.text.isBlank()) return -1
+    val last = line.words.lastOrNull()?.timeMs ?: line.timeMs
+    val next = lyrics.lines.getOrNull(i + 1)?.timeMs
+    val hold = if (line.words.isEmpty()) 6000 else 2000
+    if ((next == null || next - last > hold + 2000) && positionMs - last >= hold) return -1
+    return i
+}

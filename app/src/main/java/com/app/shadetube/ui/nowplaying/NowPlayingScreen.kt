@@ -347,7 +347,7 @@ fun NowPlayingScreen(panel: NowPlayingPanel, panelRequest: Int, onClose: () -> U
                 if (kind == ItemKind.Song && f > .96f) {
                     val context = LocalContext.current
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        val green = Color(0xffff5050)
+                        val green = com.app.shadetube.ui.theme.ShadeTheme.accent.accent
                         ShadeIconButton(if (route.second) R.drawable.ic_headphones else R.drawable.ic_speaker,
                             "Connect", { showOutput = true }, tint = green, size = 40.dp)
                         Text(route.first, Modifier.weight(1f).clickable { showOutput = true }, color = green,
@@ -602,7 +602,7 @@ private fun FullPlayer(
                 if (picker) com.app.shadetube.ui.sheets.SavedInSheet(t) { picker = false }
                 val toggle = { picker = true }
                 Box(Modifier.size(48.dp).clickable(onClick = toggle), contentAlignment = Alignment.Center) {
-                    val green = Color(0xffff5050)
+                    val green = com.app.shadetube.ui.theme.ShadeTheme.accent.accent
                     val circle = androidx.compose.foundation.shape.CircleShape
                     val disc = if (liked) Modifier.background(green, circle) else Modifier.border(2.dp, Color.White, circle)
                     Box(disc.size(28.dp), contentAlignment = Alignment.Center) {
@@ -793,13 +793,26 @@ private fun LyricPeek(id: String, open: () -> Unit) {
     val extra by AppGraph.sponsorBlock.extra.collectAsStateWithLifecycle()
     val smooth = rememberSmoothPositionMs()
     val index by remember(loaded, extra, offset) { androidx.compose.runtime.derivedStateOf {
-        if (loaded == null || !loaded.lyrics.synced) -1 else com.app.shadetube.lyrics.activeLine(
+        if (loaded == null || !loaded.lyrics.synced) -1 else com.app.shadetube.lyrics.previewLine(
             loaded.lyrics, com.app.shadetube.lyrics.LyricsTimeline.clockMs(smooth.value, extra, offset))
     } }
     val lines = loaded?.lyrics?.lines.orEmpty()
     val reduce = ShadeTheme.reduceMotion
     Box(Modifier.fillMaxWidth().clickable(onClick = open).padding(horizontal = 24.dp).height(74.dp),
         contentAlignment = Alignment.CenterStart) {
+        if (index < 0) {
+            if (loaded?.lyrics?.synced == true && lines.isNotEmpty()) {
+                val step = if (reduce) 2 else ((smooth.value / 400) % 3).toInt()
+                Row {
+                    repeat(3) { dot ->
+                        val alpha by androidx.compose.animation.core.animateFloatAsState(
+                            if (dot <= step) 1f else .35f, label = "Waiting for lyrics")
+                        Text("• ", color = Color.White.copy(alpha = alpha), style = MaterialTheme.typography.headlineMedium)
+                    }
+                }
+            }
+            return@Box
+        }
         androidx.compose.animation.AnimatedContent(targetState = index, label = "Synced lyrics",
             transitionSpec = {
                 val duration = if (reduce) 0 else 280
@@ -816,10 +829,6 @@ private fun LyricPeek(id: String, open: () -> Unit) {
                     else KaraokeLine(line, lineEndMs(lines, i), compact = true) {
                         com.app.shadetube.lyrics.LyricsTimeline.clockMs(smooth.value, extra, offset)
                     }
-                }
-                lines.getOrNull(i + 1)?.takeIf { loaded?.lyrics?.synced == true }?.let {
-                    Text(it.text, color = Color.White.copy(alpha = .48f), style = MaterialTheme.typography.bodySmall,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

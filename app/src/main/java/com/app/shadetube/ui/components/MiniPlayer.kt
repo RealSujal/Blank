@@ -97,7 +97,7 @@ fun MiniPlayer(
     val x = ShadeTheme.extras
     val reduce = ShadeTheme.reduceMotion
     val output = com.app.shadetube.ui.nowplaying.rememberOutputLabel()
-    val green = androidx.compose.ui.graphics.Color(0xffff5050)
+    val green = com.app.shadetube.ui.theme.ShadeTheme.accent.accent
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
     val blurred = false // Keep the floating player off the GPU blur path during scrolling.
     val scope = rememberCoroutineScope()

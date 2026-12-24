@@ -133,7 +133,7 @@ fun OwnerLine(name: String, badge: String?, avatar: String? = "", onClick: (() -
                 name, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
                 color = x.text1, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.width(8.dp))
+            if (!badge.isNullOrEmpty()) Spacer(Modifier.width(8.dp))
         }
         if (!badge.isNullOrEmpty()) MonoTag(badge)
     }

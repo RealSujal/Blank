@@ -529,7 +529,9 @@ private fun ResultsContent(state: SearchUiState, now: NowPlayingState, a: Search
                         )
                     }
                 }
-                LazyColumn(Modifier.fillMaxSize(), state = rememberTopScrollingList(), contentPadding = PaddingValues(top = 8.dp, bottom = bottom)) {
+                LazyColumn(Modifier.fillMaxSize(), state = androidx.compose.runtime.key(r.query, state.tab, r.results.tracks.isNotEmpty()) {
+                    rememberTopScrollingList()
+                }, contentPadding = PaddingValues(top = 8.dp, bottom = bottom)) {
                     val waiting = r.loading && when (state.tab) {
                         SearchResultTab.All -> false
                         SearchResultTab.Songs -> r.results.tracks.isEmpty()
