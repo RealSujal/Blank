@@ -42,6 +42,7 @@ internal fun PlaybackSection(vm: SettingsViewModel, contentPadding: PaddingValue
         stringResource(R.string.settings_alt_piped),
         stringResource(R.string.settings_alt_invidious),
     )
+    var crossfade by remember(s.crossfadeSec) { mutableFloatStateOf(s.crossfadeSec.toFloat()) }
     SettingsScaffold(stringResource(R.string.settings_playback), contentPadding) {
         item(key = "g_quality") { SettingsGroupHeader(stringResource(R.string.settings_audio_quality)) }
         item(key = "quality") {
@@ -73,6 +74,18 @@ internal fun PlaybackSection(vm: SettingsViewModel, contentPadding: PaddingValue
             SettingsSwitchRow(
                 stringResource(R.string.settings_smart_shuffle), s.smartShuffle, { v -> vm.change { it.copy(smartShuffle = v) } },
                 icon = R.drawable.ic_shuffle_smart, subtitle = stringResource(R.string.settings_smart_shuffle_sub),
+            )
+        }
+        item(key = "cross") {
+            SettingsSliderRow(
+                title = stringResource(R.string.settings_crossfade),
+                value = crossfade,
+                valueLabel = if (crossfade.roundToInt() == 0) stringResource(R.string.settings_crossfade_off)
+                else stringResource(R.string.settings_crossfade_value, crossfade.roundToInt()),
+                onValueChange = { crossfade = it },
+                onValueChangeFinished = { vm.change { it.copy(crossfadeSec = crossfade.roundToInt().coerceIn(0, 12)) } },
+                valueRange = 0f..12f, steps = 11,
+                subtitle = stringResource(R.string.settings_crossfade_sub),
             )
         }
         item(key = "endless") {

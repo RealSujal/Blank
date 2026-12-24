@@ -110,6 +110,10 @@ class SessionRadioSource(private val session: Session) : RadioSource {
     override suspend fun playlistTracks(uri: String, offset: Int, limit: Int): List<Track> =
         mapApiError { session.api.playlistTracks(uri, offset, limit).page.items }
 
+    override suspend fun artistTracks(uri: String): List<Track> = mapApiError {
+        session.api.artistPage(uri).topTracks
+    }
+
     private inline fun <T> mapApiError(block: () -> T): T = try {
         block()
     } catch (e: ApiError) {

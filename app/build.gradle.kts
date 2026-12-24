@@ -23,8 +23,8 @@ android {
         minSdk = 28
         targetSdk = 37
         // versionName must equal the GitHub release tag the APK is attached to (update/Updater verifies it).
-        versionCode = 71
-        versionName = "0.1.0"
+        versionCode = 72
+        versionName = "0.1.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

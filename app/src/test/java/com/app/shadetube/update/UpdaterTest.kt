@@ -75,8 +75,8 @@ class UpdaterTest {
 
     /** tests/updater/fixtures/release_latest.json with the Android package added. */
     private val releaseJson = """{
-  "url": "https://api.github.com/repos/RealSujal/ShadeTubeAndroid/releases/250000001",
-  "html_url": "https://github.com/RealSujal/ShadeTubeAndroid/releases/tag/v0.4.0",
+  "url": "https://api.github.com/repos/RealSujal/Blank/releases/250000001",
+  "html_url": "https://github.com/RealSujal/Blank/releases/tag/v0.4.0",
   "id": 250000001,
   "tag_name": "v0.4.0",
   "name": "ShadeTube 0.4.0",
@@ -86,12 +86,12 @@ class UpdaterTest {
   "assets": [
     { "name": "Blank-0.4.0-android.apk.sha256", "size": 101,
       "digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
-      "browser_download_url": "https://github.com/RealSujal/ShadeTubeAndroid/releases/download/v0.4.0/Blank-0.4.0-android.apk.sha256" },
+      "browser_download_url": "https://github.com/RealSujal/Blank/releases/download/v0.4.0/Blank-0.4.0-android.apk.sha256" },
     { "name": "Blank-0.4.0-win64.zip", "size": 2031874, "digest": null,
-      "browser_download_url": "https://github.com/RealSujal/ShadeTubeAndroid/releases/download/v0.4.0/Blank-0.4.0-win64.zip" },
+      "browser_download_url": "https://github.com/RealSujal/Blank/releases/download/v0.4.0/Blank-0.4.0-win64.zip" },
     { "name": "Blank-0.4.0-android.apk", "label": "", "content_type": "application/vnd.android.package-archive", "size": 7340032,
       "digest": "sha256:9F86D081884C7D659A2FEAA0C55AD015A3BF4F1B2B0B822CD15D6C15B0F00A08",
-      "browser_download_url": "https://github.com/RealSujal/ShadeTubeAndroid/releases/download/v0.4.0/Blank-0.4.0-android.apk" },
+      "browser_download_url": "https://github.com/RealSujal/Blank/releases/download/v0.4.0/Blank-0.4.0-android.apk" },
     { "id": 300000004, "name": "broken-asset-without-url", "size": 1 }
   ],
   "body": "## Yenilikler\r\n- Uygulama içinden güncelleme ve kurulum.\r\n\r\nsha256: 3A7BD3E2360A3D29EEA436FCFB7E44C735D117C42D1C1835420B6B9942DD4F1B\r\nSHA256 (eski paket): kısa-değil\r\nBaşka bir satır: 0000000000000000000000000000000000000000000000000000000000000000\r\n"
@@ -103,14 +103,14 @@ class UpdaterTest {
         assertEquals("v0.4.0", r.tag)
         assertEquals("0.4.0", r.version)
         assertEquals("ShadeTube 0.4.0", r.name)
-        assertEquals("https://github.com/RealSujal/ShadeTubeAndroid/releases/tag/v0.4.0", r.htmlUrl)
+        assertEquals("https://github.com/RealSujal/Blank/releases/tag/v0.4.0", r.htmlUrl)
         assertEquals("2026-10-05T09:20:01Z", r.publishedAt)
         assertEquals(3, r.assets.size) // the asset without a download URL is dropped
         val a = Releases.pickAsset(r)!!
         assertEquals("Blank-0.4.0-android.apk", a.name)
         assertEquals(7340032L, a.size)
         assertEquals("9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08", a.sha256)
-        assertEquals("https://github.com/RealSujal/ShadeTubeAndroid/releases/download/v0.4.0/Blank-0.4.0-android.apk", a.url)
+        assertEquals("https://github.com/RealSujal/Blank/releases/download/v0.4.0/Blank-0.4.0-android.apk", a.url)
         assertEquals(listOf("3a7bd3e2360a3d29eea436fcfb7e44c735d117c42d1c1835420b6b9942dd4f1b"), r.notesSha256)
         assertTrue(r.body.contains("Yenilikler"))
         assertEquals("", r.assets[1].sha256) // "digest": null
@@ -129,7 +129,7 @@ class UpdaterTest {
         throwsUpdate(UpdateError.BadRelease, "parse") { Releases.parse("{not json") }
         throwsUpdate(UpdateError.BadRelease, "tag_name") { Releases.parse("""{"name":"x"}""") }
         throwsUpdate(UpdateError.BadRelease, "tag_name") { Releases.parse("[1,2]") }
-        assertEquals("https://api.github.com/repos/RealSujal/ShadeTubeAndroid/releases/latest", Releases.LATEST_URL)
+        assertEquals("https://api.github.com/repos/RealSujal/Blank/releases/latest", Releases.LATEST_URL)
     }
 
     @Test

@@ -27,6 +27,7 @@ interface RadioSource {
 
     /** A playlist's tracks (first page). */
     suspend fun playlistTracks(uri: String, offset: Int, limit: Int): List<Track>
+    suspend fun artistTracks(uri: String): List<Track> = emptyList()
 }
 
 class RadioSourceError(val status: Int, message: String) : Exception(message)
@@ -275,21 +276,29 @@ class Radio(
         val gen = endlessGeneration
         Log.i("radio", "endless: queue low, fetching the radio of $seed")
         endlessJob = scope.launch {
-            val r = fetchRadio(api, listOf(seed))
-            endlessInFlight = false
-            if (player.queueGeneration != gen) return@launch
-            if (r.failed) { // no retry here: the next track start may try another seed
-                Log.w("radio", "endless: $seed failed: ${r.error}")
-                return@launch
+            val candidates = try {
+                kotlinx.coroutines.withTimeoutOrNull(9000L) {
+                    val result = fetchRadio(api, listOf(seed), limit = 25)
+                    if (result.failed && result.status != 404) return@withTimeoutOrNull emptyList<Track>()
+                    val seen = player.items.mapTo(HashSet()) { it.id }
+                    val picks = usableTracks(result.tracks, seen, isBlocked)
+                    if (picks.isNotEmpty()) return@withTimeoutOrNull picks
+                    val artist = player.items.firstOrNull { it.id == seed }?.artists
+                        ?.firstOrNull { it.id.startsWith("spotify:artist:") }
+                    if (artist == null || !endlessEnabled() || !available || player.queueGeneration != gen)
+                        emptyList() else api.artistTracks(artist.id)
+                }.orEmpty()
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                emptyList()
+            } finally {
+                if (endlessGeneration == gen) endlessInFlight = false
             }
-            val seen = HashSet<String>()
-            for (t in player.items) if (t.id.isNotEmpty()) seen.add(t.id)
-            val tracks = usableTracks(r.tracks, seen, isBlocked)
-            if (tracks.isEmpty()) {
-                Log.i("radio", "endless: nothing new from $seed")
-                endlessCheck(fromPlayer) // another seed, bounded by `tried`
-                return@launch
-            }
+            if (player.queueGeneration != gen || player.remainingPlayable(2) > 1) return@launch
+            val tracks = usableTracks(candidates, player.items.mapTo(HashSet()) { it.id }, isBlocked)
+                .distinctBy { it.name.trim().lowercase() to it.artistLine.lowercase() }.take(12)
+            if (tracks.isEmpty()) return@launch
             // The setting, repeat or the login may have changed while the radio loaded.
             if (!endlessEnabled() || player.repeat != RepeatMode.Off || !available) {
                 Log.i("radio", "endless: dropped the radio of $seed (setting / repeat / login changed)")

@@ -103,7 +103,7 @@ internal fun PlaylistEditor(vm: CollectionViewModel, state: CollectionState, sma
                         catch (_: Exception) { failure = true }
                         finally { busy = false }
                     }
-                }) { Text("Save", color = if (changed && selected.isEmpty() && !failure && !busy) Color(0xff1ed760) else Color.Gray) }
+                }) { Text("Save", color = if (changed && selected.isEmpty() && !failure && !busy) Color(0xffff5050) else Color.Gray) }
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (failure) TextButton(onClick = { dismiss(); vm.retry() }) {

@@ -83,7 +83,7 @@
     <string name="settings_lufs">%1$d LUFS</string>
     <string name="settings_transitions">Transitions</string>
     <string name="settings_crossfade_off">Off</string>
-    <string name="settings_crossfade_sub">0 = gapless</string>
+    <string name="settings_crossfade_sub">Off for gapless playback. Consecutive album tracks stay gapless. Crossfade requires 1× speed.</string>
     <string name="settings_speed_music">Music speed</string>
     <string name="settings_speed_podcast">Podcast speed</string>
     <string name="settings_language_system">System language</string>

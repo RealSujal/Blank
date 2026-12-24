@@ -48,7 +48,7 @@ private suspend fun membership(id: String, t: Track): List<Track> {
 @Composable
 internal fun SavedInSheet(track: Track, dismiss: () -> Unit) {
     val nav = LocalNavigator.current
-    val green = Color(0xff1ed760)
+    val green = Color(0xffff5050)
     val targets = remember(track.id) {
         listOf(Playlist(id = LIKES, name = "Liked Songs", countKnown = false)) + AppGraph.playlistActions.addTargets()
     }

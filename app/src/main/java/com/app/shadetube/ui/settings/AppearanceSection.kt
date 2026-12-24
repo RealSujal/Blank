@@ -260,7 +260,7 @@ private fun CustomAccentEditor(hex: String, onPick: (String) -> Unit) {
     val x = ShadeTheme.extras
     val start = remember(hex) {
         val out = FloatArray(3)
-        ColorUtils.colorToHSL((parseHexColor(hex) ?: Color(0xFFDDFF47)).toArgb(), out)
+        ColorUtils.colorToHSL((parseHexColor(hex) ?: Color(0xFFFF5050)).toArgb(), out)
         out
     }
     var h by remember(hex) { mutableFloatStateOf(start[0]) }

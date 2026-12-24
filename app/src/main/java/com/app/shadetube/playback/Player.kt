@@ -172,6 +172,7 @@ class Player(
     private var resolveJob: Job? = null
 
     /** The track whose preload the engine rejected (not preloaded again). */
+    private var retryPreloadOnYouTube = false
     private var preloadFailed = ""
     private var retries = 0
     private var pendingSeekMs = -1L
@@ -301,6 +302,22 @@ class Player(
     fun observeSettings(flow: kotlinx.coroutines.flow.Flow<Settings> = SettingsStore.flow) {
         scope.launch {
             flow.map { EqSettings.of(it.eqEnabled, it.eqPreampDb, it.eqGains) }.distinctUntilChanged().collect { engine.setEqualizer(it) }
+        }
+        scope.launch {
+            flow.map { it.crossfadeSec to it.preloadNext }.distinctUntilChanged().collect { (seconds, preload) ->
+                if (seconds == 0 && !preload) dropPrepared()
+                else {
+                    val p = prepared
+                    if (p != null && p.orderIndex == q.upcomingSlot()) {
+                        val length = crossfadeInto(p.orderIndex)
+                        if (p.source.crossfadeMs != length) {
+                            val updated = p.source.copy(crossfadeMs = length)
+                            prepared = Prepared(p.tag, p.orderIndex, p.trackId, p.resolved, updated)
+                            engine.preload(updated)
+                        }
+                    } else maybePrefetch()
+                }
+            }
         }
     }
 
@@ -504,6 +521,7 @@ class Player(
             }
         }
         notifyChanged()
+        maybePrefetch()
         return added
     }
 
@@ -590,6 +608,7 @@ class Player(
             }
         }
         notifyChanged()
+        maybePrefetch()
         return added
     }
 
@@ -1124,13 +1143,13 @@ class Player(
         if (!preload || statusValue != Status.Playing || prepared != null || prefetchTag != 0L || live) return
         val dur = durationMs()
         val posMs = positionMs()
-        if (dur <= 0 || dur - posMs > PREFETCH_WINDOW_MS) return
+        if (dur <= 0 || dur - posMs > PREFETCH_WINDOW_MS + s.crossfadeSec * 1000L) return
         val nextPos = q.upcomingSlot() // blocked items are passed over, like advance()
         if (nextPos < 0) return
         val track = q.trackAt(nextPos)
         if (liveStreams?.isLive(track) == true) return
         if (directStreams?.handles(track) == true) return // an episode opens when it starts
-        if (track.id == preloadFailed) return
+        if (track.id == preloadFailed && !retryPreloadOnYouTube) return
         // Downloads and local files: nothing to resolve, the engine prepares them straight from disk.
         val local = localSourceFor(track.id)
         if (local != null) {
@@ -1150,7 +1169,7 @@ class Player(
         val forTag = currentTag
         val forPos = q.pos
         prefetchJob = scope.launch {
-            val hit = AudioAddon.first(AudioAddon.sources(s, track), track, quality)
+            val hit = if (track.id == preloadFailed) null else AudioAddon.first(AudioAddon.sources(s, track), track, quality)
             val r = if (hit != null) null else try {
                 withContext(lowDispatcher) { resolver.resolve(track, webm, low) }
             } catch (e: CancellationException) {
@@ -1160,6 +1179,7 @@ class Player(
             prefetchTag = 0
             prefetchJob = null
             if (settings().jioSaavn != s.jioSaavn || settings().audioSources != s.audioSources || qualityProvider.quality() != quality) return@launch
+            if (track.id == preloadFailed) retryPreloadOnYouTube = false
             val res = r?.getOrNull()
             if (currentTag != forTag || q.pos != forPos) return@launch
             // The queue may have changed meanwhile: keep it only if the same track still plays next.
@@ -1260,6 +1280,7 @@ class Player(
         val p = prepared
         if (p != null && tag == p.tag) { // preload failed: resolve / open normally when it becomes current
             preloadFailed = p.trackId
+            retryPreloadOnYouTube = p.source.isAddon
             prepared = null
             return
         }

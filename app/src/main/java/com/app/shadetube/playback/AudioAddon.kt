@@ -85,8 +85,16 @@ internal object AudioAddon {
     }
 
     const val JIO = "builtin:jiosaavn"
+    fun configured(settings: com.app.shadetube.core.Settings) = settings.audioSources
+        .filter { it.secret.isNotBlank() && it.secret != JIO }
+        .distinctBy { it.secret }
+        .sortedByDescending { it.isMuzo }
+
+    fun qualities(source: AudioSource) = if (source.secret == JIO) listOf(AudioQuality.High)
+        else listOf(AudioQuality.Lossless, AudioQuality.High)
+
     fun sources(settings: com.app.shadetube.core.Settings, track: Track): List<AudioSource> {
-        val configured = settings.audioSources.sortedByDescending { it.isMuzo }
+        val configured = configured(settings)
         return if (settings.jioSaavn && track.id.startsWith("spotify:track:"))
             configured + AudioSource(JIO, "JioSaavn", tier = "high") else configured
     }
@@ -216,7 +224,17 @@ internal object AudioAddon {
         request(url)
     }
 
+    // Keep rate limiting host-scoped. Never cache signed URLs, credentials or response bodies.
+    private val paused = object : LinkedHashMap<String, Long>() {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Long>?) = size > 32
+    }
+
     private suspend fun request(url: HttpUrl): JsonElement = kotlinx.coroutines.suspendCancellableCoroutine { cont ->
+        val until = synchronized(paused) { paused[url.host] }
+        if (until != null && until > System.nanoTime()) {
+            cont.resumeWith(Result.failure(SourceFailure("Rate limited. Try again later.")))
+            return@suspendCancellableCoroutine
+        }
         val call = client.newCall(okhttp3.Request.Builder().url(url).build())
         call.timeout().timeout(3300, TimeUnit.MILLISECONDS)
         cont.invokeOnCancellation { call.cancel() }
@@ -233,6 +251,11 @@ internal object AudioAddon {
             override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) {
                 cont.resumeWith(runCatching {
                     response.use {
+                        if (it.code == 429) {
+                            val seconds = (it.header("Retry-After")?.toLongOrNull() ?: 30L).coerceIn(1, 600)
+                            synchronized(paused) { paused[url.host] = System.nanoTime() + seconds * 1_000_000_000L }
+                            throw SourceFailure("Rate limited. Try again later.")
+                        }
                         if (it.code == 401 || it.code == 403) throw AccessRequired()
                         if (it.code in 502..504 && it.header("Retry-After") == null) throw Retryable("Server HTTP ${it.code}")
                         if (!it.isSuccessful) throw SourceFailure("Server HTTP ${it.code}")

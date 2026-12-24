@@ -36,7 +36,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-private val green = Color(0xFF30C961)
+private val green = Color(0xFFFF5050)
 private val card get() = Color(0xFF1C1C1E)
 private val muted = Color(0xFFADADB4)
 private val tiers = listOf("auto", "lossless", "high")
@@ -81,11 +81,15 @@ internal fun NetworkChoices(s: Settings) {
 internal fun PlaybackSourceButton(source: CurrentSource, badge: String?) {
     val settings by SettingsStore.flow.collectAsStateWithLifecycle()
     var menu by remember { mutableStateOf(false) }
-    val providers = settings.audioSources.filter { it.enabled }.sortedByDescending { it.isMuzo }
+    val track by AppGraph.player.current.collectAsStateWithLifecycle()
+    val providers = track?.let { AudioAddon.sources(settings, it) }.orEmpty().filter { it.enabled }
     val active = source.addonName.ifBlank { if (source.match != null) "YouTube" else "Audio" }
     com.app.shadetube.ui.components.SheetMenuRow(com.app.shadetube.R.drawable.ic_equalizer, "Change quality", { menu = true })
     if (menu) {
-        val options = providers.flatMap { p -> listOf("Lossless", "High").map { "${p.name} · $it" } } + if (settings.jioSaavn) listOf("JioSaavn · High") else emptyList()
+        val choices = providers.flatMap { provider ->
+            AudioAddon.qualities(provider).map { quality -> provider to quality }
+        }
+        val options = choices.map { (p, quality) -> p.name + if (quality == AudioQuality.High) " · High" else " · Lossless" }
         val title = when {
             source.addonName.isNotBlank() -> "$active · ${source.requestedTier} requested"
             providers.isEmpty() -> "Add a source in Settings → Sources"
@@ -93,8 +97,7 @@ internal fun PlaybackSourceButton(source: CurrentSource, badge: String?) {
         }
         Choices(title, options + "YouTube · Normal", -1, { menu = false }) { i ->
             if (i == options.size) AppGraph.player.switchSource(AudioQuality.Normal)
-            else if (i == providers.size * 2) AppGraph.player.switchSource(AudioQuality.High, com.app.shadetube.playback.AudioAddon.JIO)
-            else AppGraph.player.switchSource(if (i % 2 == 0) AudioQuality.Lossless else AudioQuality.High, providers[i / 2].secret)
+            else choices[i].let { (p, quality) -> AppGraph.player.switchSource(quality, p.secret) }
         }
     }
 }
@@ -102,7 +105,7 @@ internal fun PlaybackSourceButton(source: CurrentSource, badge: String?) {
 @Composable
 internal fun AddonsSection(vm: SettingsViewModel, contentPadding: PaddingValues) {
     val settings by vm.settings.collectAsStateWithLifecycle()
-    val sources = settings.audioSources
+    val sources = AudioAddon.configured(settings)
     val scope = rememberCoroutineScope()
     var edit by remember { mutableStateOf<Int?>(null) }
     var menu by remember { mutableStateOf<Int?>(null) }
@@ -193,7 +196,7 @@ internal fun AddonsSection(vm: SettingsViewModel, contentPadding: PaddingValues)
                 Text("＋    Add an addon", Modifier.fillMaxWidth().clickable(enabled = !busy) { edit = -1 }.padding(20.dp),
                     color = Color.White, fontSize = 17.sp)
             }
-            Text("Drag ≡ to reorder. Tap a name to test or edit. Normal uses YouTube only. Quality is a request and depends on availability.",
+            Text("JioSaavn and YouTube are built in. Your own addons run first, with Muzo at the top. Normal uses YouTube only.",
                 Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
             SettingsGroupHeader("Audio quality")
             NetworkChoices(settings)
