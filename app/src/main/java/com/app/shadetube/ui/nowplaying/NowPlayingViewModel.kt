@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.app.shadetube.AppGraph
 import com.app.shadetube.catalog.Track
-import com.app.shadetube.catalog.isLocalId
 import com.app.shadetube.catalog.isPodcastId
 import com.app.shadetube.core.SettingsStore
 import com.app.shadetube.internetradio.InternetRadio
@@ -19,13 +18,12 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 /** What kind of item plays (decides the seek bar, source badge, tools). */
-enum class ItemKind { Song, LocalFile, Episode, Station }
+enum class ItemKind { Song, Episode, Station }
 
 fun itemKindOf(t: Track?, live: Boolean = false): ItemKind = when {
     t == null -> ItemKind.Song
     live || InternetRadio.isStation(t.id) -> ItemKind.Station
     isPodcastId(t.id) -> ItemKind.Episode
-    isLocalId(t.id) -> ItemKind.LocalFile
     else -> ItemKind.Song
 }
 

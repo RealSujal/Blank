@@ -456,10 +456,8 @@ object SpotifyParse {
                 } else null
             }
         }.distinctBy { it.id }
-        val latest = at(at(a, "discography"), "latest")
-        val releases = if (str(latest, "uri").startsWith("spotify:album:")) listOf(albumFrom(latest, false)) else emptyList()
         val bio = plainText(str(at(at(a, "profile"), "biography"), "text"))
-        return ArtistPage(artist = artist, topTracks = top, albums = (albums + releases).distinctBy { it.id },
+        return ArtistPage(artist = artist, topTracks = top, albums = albums,
             similar = similar, featured = featured, biography = bio)
     }
 

@@ -172,7 +172,7 @@
     <string name="settings_update_err_permission">Blank\'in uygulama kurmasına izin vermen gerekiyor.</string>
     <string name="settings_update_err_install">Kurulum başarısız: %1$s</string>
     <string name="settings_update_auto">Otomatik denetle</string>
-    <string name="settings_update_auto_sub">Günde en fazla bir kez, açılıştan kısa süre sonra</string>
+    <string name="settings_update_auto_sub">Blank açıldığında mevcut güncellemeleri göster</string>
     <string name="settings_github">GitHub</string>
     <string name="settings_crash_logs">Çökme kayıtları</string>
     <string name="settings_crash_logs_sub">Cihazda saklanır, hiçbir yere gönderilmez</string>

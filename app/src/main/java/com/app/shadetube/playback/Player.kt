@@ -1063,9 +1063,8 @@ class Player(
             val sources = AudioAddon.sources(settings(), track)
             if ((!bypassStreamCache || tryJio) && sources.isNotEmpty()) {
                 var reason = "Source timed out"
-                val hit = AudioAddon.first(sources, track, quality, if (tryJio) AudioAddon.JIO else preferred) { secret, song, tier ->
-                    AudioAddon.resolveWithReason(secret, song, tier) { reason = it }
-                }
+                val hit = AudioAddon.first(sources, track, quality,
+                    if (tryJio) AudioAddon.JIO else preferred, report = { reason = it })
                 if (tag != currentTag) return@launch
                 if (hit == null && sources.any { it.enabled }) fallbackReason = reason
                 if (hit != null && AudioAddon.sources(settings(), track) == sources) {

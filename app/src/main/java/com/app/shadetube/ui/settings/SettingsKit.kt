@@ -87,6 +87,7 @@ internal fun SettingsScaffold(
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
+    back: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
     header: (@Composable ColumnScope.() -> Unit)? = null,
     content: LazyListScope.() -> Unit,
@@ -97,7 +98,7 @@ internal fun SettingsScaffold(
     Column(modifier.fillMaxSize().background(if (x.isDark) Color.Black else x.surface0)) {
         ShadeTopBar(
             modifier = Modifier.statusBarsPadding(),
-            onNavigate = { nav.back() },
+            onNavigate = back ?: { nav.back() },
             center = {
                 Text(title, Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleLarge,
                     color = x.text1, maxLines = 1, overflow = TextOverflow.Ellipsis)

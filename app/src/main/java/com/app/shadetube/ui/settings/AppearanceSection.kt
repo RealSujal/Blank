@@ -68,18 +68,7 @@ private val LANGUAGES = listOf("", "tr", "en")
 internal fun AppearanceSection(vm: SettingsViewModel, contentPadding: PaddingValues) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { context.covers() }
-    val mode = remember { androidx.compose.runtime.mutableStateOf(prefs.getString("mode", "Normal")) }
-    val current by com.app.shadetube.AppGraph.player.current.collectAsStateWithLifecycle()
-    var pending by remember { mutableStateOf("") }
-    val picker = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null && pending.isNotBlank()) runCatching {
-            context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            prefs.edit().putString("clip:" + pending, uri.toString()).putString("mode", "Animated").apply()
-            mode.value = "Animated"
-        }.onFailure { android.widget.Toast.makeText(context, "Cannot open artwork", android.widget.Toast.LENGTH_SHORT).show() }
-    }
+    val mode = remember { mutableStateOf(if (prefs.getString("mode", "Normal") == "Expanded") "Expanded" else "Normal") }
     val s by vm.settings.collectAsStateWithLifecycle()
     var languageDialog by remember { mutableStateOf(false) }
     val languageLabels = listOf(
@@ -92,28 +81,16 @@ internal fun AppearanceSection(vm: SettingsViewModel, contentPadding: PaddingVal
         item(key = "covers") {
             SettingsGroupHeader("Now Playing artwork")
             SettingsCard(padding = 0.dp) {
-                listOf("Normal", "Expanded", "Animated").forEach { option ->
+                listOf("Normal", "Expanded").forEach { option ->
                     SettingsSwitchRow(option, mode.value == option, { enabled ->
                         if (enabled) {
                             mode.value = option
                             prefs.edit().putString("mode", option).apply()
                         }
                     }, icon = R.drawable.ic_music_note, subtitle = when (option) {
-                        "Animated" -> "Use a chosen video when available"
                         "Expanded" -> "Edge-to-edge cover"
                         else -> "Square cover"
                     })
-                }
-            }
-        }
-        current?.let { track ->
-            item(key = "clip") {
-                SettingsCard(padding = 0.dp) {
-                    SettingsRow("Choose animated artwork", icon = R.drawable.ic_music_note, value = track.name,
-                        onClick = { pending = track.id; picker.launch(arrayOf("video/*")) })
-                    if (prefs.contains("clip:" + track.id)) SettingsRow("Remove animated artwork", icon = R.drawable.ic_minus,
-                        onClick = { prefs.edit().remove("clip:" + track.id).apply(); mode.value = "Normal"
-                            prefs.edit().putString("mode", "Normal").apply() })
                 }
             }
         }

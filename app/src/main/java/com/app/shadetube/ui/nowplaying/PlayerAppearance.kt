@@ -2,19 +2,13 @@ package com.app.shadetube.ui.nowplaying
 
 import android.content.Context
 import android.media.AudioManager
-import android.media.MediaPlayer
-import android.view.TextureView
-import android.view.Surface
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.lifecycle.compose.LifecycleResumeEffect
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.geometry.Offset
@@ -22,57 +16,6 @@ import com.app.shadetube.ui.components.ShadeIcon
 import com.app.shadetube.R
 
 internal fun Context.covers() = getSharedPreferences("player-art", Context.MODE_PRIVATE)
-
-@Composable
-internal fun MotionCover(uri: String, modifier: Modifier) {
-    val context = LocalContext.current
-    var resumed by remember { mutableStateOf(false) }
-    LifecycleResumeEffect(Unit) { resumed = true; onPauseOrDispose { resumed = false } }
-    if (!resumed) return
-    var ready by remember(uri) { mutableStateOf(false) }
-    AndroidView(modifier = modifier.graphicsLayer { alpha = if (ready) 1f else 0f },
-        factory = { ctx ->
-            TextureView(ctx).apply {
-                surfaceTextureListener = object : TextureView.SurfaceTextureListener {
-                    var decoder: MediaPlayer? = null
-                    override fun onSurfaceTextureAvailable(st: android.graphics.SurfaceTexture, w: Int, h: Int) {
-                        val player = MediaPlayer()
-                        decoder = player
-                        try {
-                            val surface = Surface(st)
-                            try { player.setSurface(surface) } finally { surface.release() }
-                            player.setVolume(0f, 0f)
-                            player.isLooping = true
-                            player.setOnErrorListener { _, _, _ -> ready = false; true }
-                            player.setOnInfoListener { _, what, _ ->
-                                if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) ready = true
-                                false
-                            }
-                            player.setOnPreparedListener {
-                                if (decoder === it && it.videoHeight > 0) {
-                                    val ratio = it.videoWidth.toFloat() * h / it.videoHeight / w
-                                    setTransform(android.graphics.Matrix().apply {
-                                        setScale(maxOf(1f, ratio), maxOf(1f, 1f / ratio), w / 2f, h / 2f)
-                                    })
-                                    it.start()
-                                }
-                            }
-                            player.setDataSource(context, android.net.Uri.parse(uri))
-                            player.prepareAsync()
-                        } catch (_: Exception) { player.release(); decoder = null }
-                    }
-                    override fun onSurfaceTextureDestroyed(st: android.graphics.SurfaceTexture): Boolean {
-                        decoder?.release()
-                        decoder = null
-                        ready = false
-                        return true
-                    }
-                    override fun onSurfaceTextureUpdated(st: android.graphics.SurfaceTexture) = Unit
-                    override fun onSurfaceTextureSizeChanged(st: android.graphics.SurfaceTexture, w: Int, h: Int) = Unit
-                }
-            }
-        })
-}
 
 @Composable
 internal fun MediaVolume() {

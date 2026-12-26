@@ -1,6 +1,10 @@
 package com.app.shadetube.ui.settings
 
 import android.content.ActivityNotFoundException
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.app.shadetube.AppGraph
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -45,6 +49,62 @@ import com.app.shadetube.update.UpdateError
 import com.app.shadetube.update.UpdateState
 
 internal const val GITHUB_URL = "https://github.com/RealSujal/Blank"
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+internal fun UpdatePrompt(openAbout: () -> Unit) {
+    val updater = AppGraph.updater
+    val state by updater.state.collectAsStateWithLifecycle()
+    var dismissed by remember { mutableStateOf(false) }
+    val preferences by com.app.shadetube.core.SettingsStore.flow.collectAsStateWithLifecycle()
+    val enabled = preferences.updateCheck
+    androidx.lifecycle.compose.LifecycleStartEffect(enabled) {
+        dismissed = false
+        if (enabled) updater.check(manual = false)
+        onStopOrDispose { }
+    }
+    val available = state as? UpdateState.Available ?: return
+    val apk = available.asset ?: return
+    if (!enabled || dismissed || preferences.skippedVersion == available.version) return
+    val context = LocalContext.current
+    val notes = remember(available.notes) {
+        available.notes.lineSequence().map { it.trim() }
+            .filterNot { it.startsWith("#") && it.contains(available.version) }
+            .map { it.trimStart('#', ' ').replace("**", "").replace("`", "") }
+            .map { if (it.startsWith("- ") || it.startsWith("* ")) "• " + it.drop(2) else it }
+            .joinToString("\n").trim()
+    }
+    androidx.compose.material3.ModalBottomSheet(
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        onDismissRequest = { dismissed = true }
+    ) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                com.app.shadetube.ui.components.CrescentMark(size = 44.dp)
+                Column(Modifier.padding(start = 14.dp)) {
+                    Text("Update available", style = MaterialTheme.typography.titleLarge)
+                    val size = if (apk.size > 0) " · " + formatBytes(context, apk.size) else ""
+                    Text("Blank ${available.version}$size", color = ShadeTheme.extras.text2)
+                }
+            }
+            Text("What's new in ${available.version}", style = MaterialTheme.typography.titleMedium)
+            Text(notes.ifEmpty { "No release notes were provided." },
+                Modifier.weight(1f, fill = false).heightIn(max = 220.dp).verticalScroll(rememberScrollState()),
+                color = ShadeTheme.extras.text2)
+            ShadeTextButton("Full release notes", { openUrl(context, "$GITHUB_URL/releases/latest") })
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                ShadeTextButton("Later", { dismissed = true })
+                Spacer(Modifier.width(16.dp))
+                PrimaryButton("Update now", {
+                    dismissed = true
+                    openAbout()
+                    updater.downloadAndInstall()
+                })
+            }
+        }
+    }
+}
 
 @Composable
 internal fun AboutSection(vm: SettingsViewModel, contentPadding: PaddingValues) {
@@ -192,7 +252,11 @@ internal fun UpdateCard(
                 Spacer(Modifier.height(12.dp))
                 SecondaryButton(stringResource(R.string.settings_check_update), onCheck, icon = R.drawable.ic_refresh)
             }
-            UpdateState.Checking -> busy(stringResource(R.string.settings_update_checking))
+            UpdateState.Checking -> {
+                busy(stringResource(R.string.settings_update_checking))
+                Spacer(Modifier.height(12.dp))
+                SecondaryButton(stringResource(R.string.settings_check_update), {}, enabled = false, icon = R.drawable.ic_refresh)
+            }
             is UpdateState.UpToDate -> {
                 line(stringResource(R.string.settings_update_up_to_date, state.current), ShadeTheme.accent.accent)
                 Spacer(Modifier.height(12.dp))

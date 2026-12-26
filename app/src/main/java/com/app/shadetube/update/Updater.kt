@@ -88,7 +88,7 @@ sealed interface UpdateEvent {
  * Self-update from GitHub releases (port of app/Updater + the update flow of app/AboutSettings), for the APK:
  *
  *   check     GET <releases/latest> (GitHub API) -> [Release]; 404 = no public release yet (not an error). Automatic:
- *             once, ~20 s after startup, at most once a day (Settings.updateCheck / lastUpdateCheck); a version the user
+ *             on foreground entry with a short cooldown when Settings.updateCheck is enabled. A version the user
  *             skipped (skippedVersion) stays quiet then, asking explicitly always shows it.
  *   download  the release's .apk (prefer names with "android") in ranged 1 MB chunks into Paths.tempDir/update,
  *             resumed after an interruption; a server that ignores Range (200) is handled too.
@@ -111,7 +111,7 @@ class Updater(
     private val _events = MutableSharedFlow<UpdateEvent>(extraBufferCapacity = 8)
     val events: SharedFlow<UpdateEvent> = _events.asSharedFlow()
 
-    private var autoCheckDone = false
+    private var lastCheckMs = -1L
     private var job: Job? = null
 
     /** The running version ("0.6.0"). */
@@ -122,26 +122,9 @@ class Updater(
 
     // ---- startup ------------------------------------------------------------------------------------------------------
 
-    /**
-     * Call once at startup: cleans up update files, reports a finished update, and schedules the automatic check
-     * (~20 s after startup, off the startup path, at most once a day).
-     */
     fun start() {
         UpdateRuntime.updater = this
-        scope.launch(AppDispatchers.io) {
-            cleanup()
-            delay(AUTO_CHECK_DELAY_MS)
-            autoCheck()
-        }
-    }
-
-    private fun autoCheck() {
-        if (autoCheckDone) return
-        autoCheckDone = true
-        val st = SettingsStore.current
-        val now = Time.nowUnix()
-        if (!st.updateCheck || (st.lastUpdateCheck > 0 && now >= st.lastUpdateCheck && now - st.lastUpdateCheck < 86400)) return
-        check(manual = false)
+        scope.launch(AppDispatchers.io) { cleanup() }
     }
 
     /** APKs of the version we run (or older) are leftovers of an installed update. */
@@ -162,10 +145,15 @@ class Updater(
     // ---- check --------------------------------------------------------------------------------------------------------
 
     /** A check (Ayarlar › "Güncellemeleri denetle" passes manual = true). */
+    @Synchronized
     fun check(manual: Boolean) {
         val s = _state.value
-        if (s is UpdateState.Checking || s is UpdateState.Downloading || s is UpdateState.Verifying || s is UpdateState.Installing) return
-        _state.value = UpdateState.Checking
+        if (s is UpdateState.Checking || s is UpdateState.Downloading || s is UpdateState.Verifying ||
+            s is UpdateState.Installing || s is UpdateState.ReadyToInstall || s is UpdateState.NeedsUserAction) return
+        val now = System.nanoTime() / 1_000_000L
+        if (lastCheckMs >= 0 && now - lastCheckMs < (if (manual) 4000L else 60_000L)) return
+        lastCheckMs = now
+        if (manual || s !is UpdateState.Available) _state.value = UpdateState.Checking
         scope.launch(AppDispatchers.io) {
             try {
                 val result = fetchLatest()
@@ -409,7 +397,6 @@ class Updater(
     companion object {
         private const val TAG = "update"
         const val CHUNK = 1L shl 20
-        private const val AUTO_CHECK_DELAY_MS = 20_000L
         private const val PENDING_FILE = "update-pending.txt"
 
         @Suppress("DEPRECATION")

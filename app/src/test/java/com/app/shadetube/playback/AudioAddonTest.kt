@@ -63,7 +63,7 @@ class AudioAddonTest {
     @Test fun migrationAndOrder() {
         val old = Settings.fromJson(jsonOf("audioAddonSecret" to "one"))
         assertEquals("one", old.audioSources.single().secret)
-        val list = listOf(AudioSource("two", enabled = false, tier = "high"), old.audioSources.single())
+        val list = listOf(AudioSource("two", enabled = false, tier = "high", tidalRelay = true), old.audioSources.single())
         val saved = old.copy(audioSources = list).toJson()
         assertEquals(list, Settings.fromJson(saved).audioSources)
         assertNull(saved["audioAddonSecret"])

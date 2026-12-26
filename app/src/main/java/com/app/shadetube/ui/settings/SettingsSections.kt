@@ -31,17 +31,11 @@ import kotlin.math.roundToInt
 internal fun qualityLabel(q: AudioQuality): String =
     if (q == AudioQuality.Lossless) "Lossless" else stringResource(if (q == AudioQuality.High) R.string.settings_quality_high else R.string.settings_quality_normal)
 
-private val ALT_SOURCES = listOf("off", "piped", "invidious")
 
 @Composable
 internal fun PlaybackSection(vm: SettingsViewModel, contentPadding: PaddingValues) {
     val s by vm.settings.collectAsStateWithLifecycle()
     var dialog by remember { mutableStateOf<String?>(null) }
-    val altLabels = listOf(
-        stringResource(R.string.settings_alt_off),
-        stringResource(R.string.settings_alt_piped),
-        stringResource(R.string.settings_alt_invidious),
-    )
     var crossfade by remember(s.crossfadeSec) { mutableFloatStateOf(s.crossfadeSec.toFloat()) }
     val nav = LocalNavigator.current
     var music by remember(s.musicSpeed) { mutableFloatStateOf(s.musicSpeed) }
@@ -91,24 +85,6 @@ internal fun PlaybackSection(vm: SettingsViewModel, contentPadding: PaddingValue
                 )
             }
         }
-        item(key = "g_alt") { SettingsGroupHeader(stringResource(R.string.settings_fallback_source)) }
-        item(key = "alt") {
-            SettingsCard(padding = 0.dp) {
-                val idx = ALT_SOURCES.indexOf(s.altSource).coerceAtLeast(0)
-                SettingsRow(
-                    stringResource(R.string.settings_fallback_source), icon = R.drawable.ic_swap_source, value = altLabels[idx],
-                    onClick = { dialog = "alt" },
-                )
-                SettingsDivider()
-                SettingsRow(
-                    stringResource(R.string.settings_alt_instance), icon = R.drawable.ic_link,
-                    subtitle = s.altSourceInstance.ifEmpty { stringResource(R.string.settings_alt_instance_builtin) },
-                    enabled = s.altSource != "off",
-                    onClick = { dialog = "instance" },
-                )
-            }
-        }
-        item(key = "altnote") { SettingsNote(stringResource(R.string.settings_alt_note)) }
         item(key = "g_norm") { SettingsGroupHeader(stringResource(R.string.settings_normalize)) }
         item(key = "norm") {
             SettingsCard(padding = 0.dp) {
@@ -161,24 +137,6 @@ internal fun PlaybackSection(vm: SettingsViewModel, contentPadding: PaddingValue
             subtitles = LOUDNESS_TARGETS.map { stringResource(R.string.settings_lufs, it) },
             selectedIndex = LOUDNESS_TARGETS.indexOf(s.loudnessTarget),
             onSelect = { i -> vm.change { it.copy(loudnessTarget = LOUDNESS_TARGETS[i]) } },
-            onDismiss = { dialog = null },
-        )
-    }
-    when (dialog) {
-        "alt" -> SettingsChoiceDialog(
-            title = stringResource(R.string.settings_fallback_source),
-            options = altLabels,
-            selectedIndex = ALT_SOURCES.indexOf(s.altSource).coerceAtLeast(0),
-            onSelect = { i -> vm.change { it.copy(altSource = ALT_SOURCES[i]) } },
-            onDismiss = { dialog = null },
-            footer = stringResource(R.string.settings_alt_note),
-        )
-        "instance" -> SettingsTextDialog(
-            title = stringResource(R.string.settings_alt_instance),
-            initial = s.altSourceInstance,
-            body = stringResource(R.string.settings_alt_instance_body),
-            hint = "https://",
-            onConfirm = { v -> vm.change { it.copy(altSourceInstance = v) } },
             onDismiss = { dialog = null },
         )
     }

@@ -128,9 +128,12 @@ internal object AudioAddon {
 
     suspend fun first(sources: List<AudioSource>, track: Track, quality: AudioQuality,
                       preferred: String? = null,
-                      lookup: suspend (String, Track, String) -> DirectStream? = ::resolve): Hit? {
+        report: (String) -> Unit = {},
+        lookup: (suspend (String, Track, String) -> DirectStream?)? = null): Hit? {
         val active = sources.filter { it.enabled && it.secret.isNotBlank() && (preferred == null || preferred == it.secret) }.distinctBy { it.secret }
         if (active.isEmpty()) return null
+        // Only retain the match within this resolution. Never cache credentials or stream URLs globally.
+        val matches = mutableMapOf<String, String?>()
         return withTimeoutOrNull(3600L) {
             val tiers = when (quality) {
                 AudioQuality.Lossless -> listOf("lossless", "high", "normal")
@@ -142,9 +145,13 @@ internal object AudioAddon {
                 if (source.secret in timedOut) continue
                 if (source.secret == JIO && tier != "high") continue
                 if (preferred == null && source.tier == "high" && tier == "lossless") continue
+                // Reserve time for the built-in AAC fallback if the preferred source stalls.
                 val budget = (3400L / active.size).coerceAtLeast(900L)
                 val stream = try {
-                    val response = withTimeoutOrNull(budget) { Result.success(lookup(source.secret, track, tier)) }
+                    val response = withTimeoutOrNull(budget) {
+                        Result.success(if (lookup != null) lookup(source.secret, track, tier)
+                            else resolveWithReason(source.secret, track, tier, matches, report))
+                    }
                     if (response == null) timedOut.add(source.secret)
                     response?.getOrNull()
                 } catch (e: CancellationException) { throw e }
@@ -158,9 +165,10 @@ internal object AudioAddon {
     suspend fun resolve(secret: String, track: Track, tier: String = "lossless"): DirectStream? =
         resolveWithReason(secret, track, tier) {}
 
-    suspend fun resolveWithReason(secret: String, track: Track, tier: String, report: (String) -> Unit): DirectStream? {
+    suspend fun resolveWithReason(secret: String, track: Track, tier: String,
+        matches: MutableMap<String, String?> = mutableMapOf(), report: (String) -> Unit): DirectStream? {
         try {
-            return withContext(Dispatchers.IO) { if (secret == JIO) saavn(track) else search(AddonSecret.open(secret), track, tier) }
+            return withContext(Dispatchers.IO) { if (secret == JIO) saavn(track) else search(secret, track, tier, matches) }
                 .also { if (it == null) report("No confident playable match") }
         } catch (e: SourceFailure) {
             report(e.summary)
@@ -197,8 +205,7 @@ internal object AudioAddon {
         }.minByOrNull { it.second }?.first
     }
 
-    private suspend fun search(value: String, track: Track, tier: String): DirectStream? {
-        val manifest = manifestUrl(value) ?: return null
+    private suspend fun findMatch(manifest: HttpUrl, track: Track): String? {
         if (track.name.isBlank() || track.artistLine.isBlank() || track.durationMs <= 0) return null
         val query = endpoint(manifest, "search")
             .addQueryParameter("q", "${track.name} ${track.artistLine}").build()
@@ -208,6 +215,13 @@ internal object AudioAddon {
             val simpler = endpoint(manifest, "search").addQueryParameter("q", "${track.name} $first").build()
             bestId(read(simpler)["tracks"].arr, track) ?: return null
         }
+        return id
+    }
+
+    private suspend fun search(secret: String, track: Track, tier: String, matches: MutableMap<String, String?>): DirectStream? {
+        val manifest = manifestUrl(AddonSecret.open(secret)) ?: return null
+        if (!matches.containsKey(secret)) matches[secret] = findMatch(manifest, track)
+        val id = matches[secret] ?: return null
         val stream = endpoint(manifest, "stream").addPathSegment(id)
             .addQueryParameter("quality", tier).build()
         val result = read(stream)

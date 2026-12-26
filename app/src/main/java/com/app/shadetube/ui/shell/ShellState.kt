@@ -88,6 +88,7 @@ class ShellState(
     }
 
     private fun push(screen: Screen) {
+        if (screen == Screen.Profile && nav.currentBackStackEntry?.arguments?.getString(Routes.ARG) == "Profile") return
         val tab = currentTab
         nav.navigate(Routes.detail(tab, screen))
     }

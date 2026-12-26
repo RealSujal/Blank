@@ -172,7 +172,7 @@
     <string name="settings_update_err_permission">You need to allow Blank to install apps.</string>
     <string name="settings_update_err_install">Install failed: %1$s</string>
     <string name="settings_update_auto">Check automatically</string>
-    <string name="settings_update_auto_sub">At most once a day, shortly after launch</string>
+    <string name="settings_update_auto_sub">Show available updates when you open Blank</string>
     <string name="settings_github">GitHub</string>
     <string name="settings_crash_logs">Crash logs</string>
     <string name="settings_crash_logs_sub">Kept on the device, never uploaded</string>

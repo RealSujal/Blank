@@ -207,11 +207,16 @@ fun MiniPlayer(
             Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                 Box(Modifier.size(42.dp).border(1.dp, x.text1, androidx.compose.foundation.shape.CircleShape))
                 PlayPauseButton(isPlaying, onPlayPause, size = 48, iconSize = 22)
+            if (isBuffering) androidx.compose.material3.CircularProgressIndicator(
+                Modifier.size(44.dp), color = ShadeTheme.accent.accent, strokeWidth = 2.dp)
             }
             if (onSkipNext != null) ShadeIconButton(R.drawable.ic_next, nextCd, onSkipNext, size = 48.dp)
         }
         if (!isLive || isBuffering) {
-            LinearProgress(
+            if (isBuffering) androidx.compose.material3.LinearProgressIndicator(
+                modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().height(2.dp),
+                color = ShadeTheme.accent.accent, trackColor = androidx.compose.ui.graphics.Color.Transparent)
+            else LinearProgress(
                 progress = progress,
                 modifier = Modifier.align(Alignment.TopCenter),
                 height = 2.dp,

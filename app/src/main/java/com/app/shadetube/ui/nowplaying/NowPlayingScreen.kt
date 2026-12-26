@@ -249,7 +249,6 @@ fun NowPlayingScreen(panel: NowPlayingPanel, panelRequest: Int, onClose: () -> U
             onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
         }
         val mode = remember(version) { prefs.getString("mode", "Normal") }
-        val clip = prefs.getString("clip:" + t.id, null)
         var showOutput by remember { mutableStateOf(false) }
         val route = rememberOutputLabel()
         if (showOutput) {
@@ -257,12 +256,8 @@ fun NowPlayingScreen(panel: NowPlayingPanel, panelRequest: Int, onClose: () -> U
             OutputPanel(route.first, t.name + " – " + t.artistLine, route.second, { showOutput = false }, { OutputSwitcher.open(context) })
         }
         var toolsRequest by remember { mutableIntStateOf(0) }
-        val immersive = (mode == "Expanded" || mode == "Animated" && clip != null) && kind == ItemKind.Song && bigUrl != null && maxWidth < maxHeight && maxHeight >= 620.dp
+        val immersive = mode == "Expanded" && kind == ItemKind.Song && bigUrl != null && maxWidth < maxHeight && maxHeight >= 620.dp
         if (immersive) {
-            val playback by player.status.collectAsStateWithLifecycle()
-            val zoom = androidx.compose.animation.core.animateFloatAsState(
-                if (!ShadeTheme.reduceMotion && playback == Status.Playing) 1.075f else 1f,
-                androidx.compose.animation.core.tween(1600), label = "cover")
             Box(Modifier.fillMaxSize().background(ShadeTheme.extras.surface0)) {
                 Artwork(bigUrl, coverModifier.fillMaxWidth().fillMaxHeight(.68f)
                     .draggable(rememberDraggableState { pull = (pull + it).coerceAtLeast(0f) },
@@ -273,14 +268,8 @@ fun NowPlayingScreen(panel: NowPlayingPanel, panelRequest: Int, onClose: () -> U
                             if (pull > with(density) { 96.dp.toPx() } || velocity > 1200f && pull > 20f) onClose()
                             else pull = 0f
                         }).graphicsLayer {
-                    scaleX = zoom.value
-                    scaleY = zoom.value
                     alpha = f
                 }, shape = RectangleShape, fullCover = true, onFailure = { bigUrl?.let { failed = failed + it } })
-                if (mode == "Animated" && clip != null && !ShadeTheme.reduceMotion &&
-                    playback == Status.Playing && f > .98f) androidx.compose.runtime.key(t.id, clip) {
-                    MotionCover(clip, Modifier.fillMaxWidth().fillMaxHeight(.68f))
-                }
                 val base = ShadeTheme.extras.surface0
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
                     0f to base.copy(alpha = .65f), .18f to Color.Transparent, .39f to Color.Transparent,
@@ -619,7 +608,7 @@ private fun FullPlayer(
         }
         val transport: @Composable () -> Unit = { TransportRow(
             isPlaying = isPlaying,
-
+            loading = status == Status.Resolving || status == Status.Buffering,
             onPrev = player::previous,
             onPlayPause = player::togglePause,
             onNext = player::next,
@@ -779,13 +768,21 @@ private fun FullPlayer(
 private fun SeekSection() {
     val player = AppGraph.player
     val pos by player.position.collectAsStateWithLifecycle()
-    SeekBar(
-        positionMs = pos.positionMs,
-        durationMs = pos.durationMs,
-        onSeek = player::seek,
-        bufferedMs = (pos.bufferedFraction * pos.durationMs).toLong(),
-        compact = true, modifier = Modifier.padding(horizontal = 24.dp),
-    )
+    val status by player.status.collectAsStateWithLifecycle()
+    Box(Modifier.fillMaxWidth()) {
+        SeekBar(
+            positionMs = pos.positionMs,
+            durationMs = pos.durationMs,
+            onSeek = player::seek,
+            bufferedMs = (pos.bufferedFraction * pos.durationMs).toLong(),
+            compact = true, modifier = Modifier.padding(horizontal = 24.dp),
+        )
+        if (status == Status.Resolving || status == Status.Buffering) {
+            androidx.compose.material3.LinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 10.dp).height(3.dp),
+                color = ShadeTheme.accent.accent, trackColor = Color.Transparent)
+        }
+    }
 }
 
 @Composable
@@ -802,11 +799,15 @@ private fun LyricPeek(id: String, open: () -> Unit) {
     } }
     val lines = loaded?.lyrics?.lines.orEmpty()
     val reduce = ShadeTheme.reduceMotion
-    Box(Modifier.fillMaxWidth().clickable(onClick = open).padding(horizontal = 24.dp).height(74.dp),
+    Box(Modifier.fillMaxWidth().clickable(onClick = open).height(74.dp),
         contentAlignment = Alignment.CenterStart) {
         if (index < 0) {
             if (loaded?.lyrics?.synced == true && lines.isNotEmpty()) {
-                val step = if (reduce) 2 else ((smooth.value / 400) % 3).toInt()
+                val step by remember(loaded, extra, offset) { androidx.compose.runtime.derivedStateOf {
+                    com.app.shadetube.lyrics.waitingStep(loaded.lyrics,
+                        com.app.shadetube.lyrics.LyricsTimeline.clockMs(smooth.value, extra, offset))
+                } }
+                if (step < 0) return@Box
                 Row {
                     repeat(3) { dot ->
                         val alpha by androidx.compose.animation.core.animateFloatAsState(

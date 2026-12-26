@@ -135,6 +135,9 @@ fun AppRoot(onSpotifyLogin: () -> Unit) {
     LaunchedEffect(entry) { Routes.tabOf(entry?.destination?.route)?.let { shell.currentTab = it } }
 
     ShellEffects(shell)
+    com.app.shadetube.ui.settings.UpdatePrompt {
+        shell.navigate(Screen.Settings(com.app.shadetube.ui.nav.SettingsSection.About))
+    }
 
     val current by AppGraph.player.current.collectAsStateWithLifecycle()
     val hasTrack = current != null

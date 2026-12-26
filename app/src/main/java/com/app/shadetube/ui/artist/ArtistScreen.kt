@@ -249,12 +249,6 @@ fun ArtistContent(
                             }
                         }
                     }
-                    val latest = (state.page.albums + state.page.singles).filter { it.firstReleaseDate.isNotBlank() }
-                        .maxByOrNull { it.firstReleaseDate }
-                    if (latest != null) item(key = "latest") {
-                        SectionHeader("Latest release", Modifier.padding(top = 20.dp))
-                        CardStrip(listOf(LibraryBrowser.browseAlbumCard(latest, false)), 132.dp, a.onOpen)
-                    }
                     if (popular != null) {
                         item(key = "popular-h") { SectionHeader(stringResource(R.string.artist_popular), Modifier.padding(top = 24.dp)) }
                         val shown = if (showAll) popular.shown else popular.shown.take(POPULAR_COLLAPSED)
@@ -314,8 +308,16 @@ fun ArtistContent(
                             if (artist.listenCount > 0) "${artist.listenCount} " +
                                 if (artist.id.startsWith("spotify:")) "monthly listeners" else "listens" else ""
                         ).filter { it.isNotBlank() }
+                        var expanded by rememberSaveable(artist.id) { mutableStateOf(false) }
+                        var truncated by androidx.compose.runtime.remember(artist.id) { mutableStateOf(false) }
                         Text(info.joinToString("\n").ifEmpty { "Artist information unavailable" },
-                            Modifier.padding(20.dp), color = x.text2)
+                            Modifier.padding(horizontal = 20.dp, vertical = 8.dp), color = x.text2,
+                            maxLines = if (expanded) Int.MAX_VALUE else 4,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            onTextLayout = { if (!expanded) truncated = it.hasVisualOverflow })
+                        if (expanded || truncated) androidx.compose.material3.TextButton(
+                            onClick = { expanded = !expanded }, modifier = Modifier.padding(start = 8.dp)
+                        ) { Text(if (expanded) "Show less" else "See more") }
                     }
                 }
             }
