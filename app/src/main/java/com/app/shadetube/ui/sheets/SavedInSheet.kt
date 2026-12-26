@@ -50,9 +50,10 @@ internal fun SavedInSheet(track: Track, dismiss: () -> Unit) {
     val nav = LocalNavigator.current
     val green = com.app.shadetube.ui.theme.ShadeTheme.accent.accent
     val targets = remember(track.id) {
-        listOf(Playlist(id = LIKES, name = "Liked Songs", countKnown = false)) + AppGraph.playlistActions.addTargets()
+        listOf(Playlist(id = LIKES, name = "Liked Songs", countKnown = false)) + AppGraph.playlistActions.addTargets().distinctBy { it.id }
     }
-    val known = remember(track.id) { mutableStateMapOf<String, List<Track>>() }
+    // Keep membership state local to each row so responses cannot move the list during a fling.
+    val known = remember(targets) { targets.associate { it.id to mutableStateOf<List<Track>?>(null) } }
     val changes = remember(track.id) { mutableStateMapOf<String, Boolean>() }
     var query by remember { mutableStateOf("") }
     var sorted by remember { mutableStateOf(false) }
@@ -61,7 +62,9 @@ internal fun SavedInSheet(track: Track, dismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     LaunchedEffect(track.id) {
         for (p in targets) {
-            try { known[p.id] = membership(p.id, track) }
+            try { known.getValue(p.id).value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                membership(p.id, track)
+            } }
             catch (e: CancellationException) { throw e }
             catch (_: Exception) { error = "Some playlists could not be checked." }
         }
@@ -79,10 +82,10 @@ internal fun SavedInSheet(track: Track, dismiss: () -> Unit) {
                         val result = AppGraph.playlistActions.addToPlaylist(id, listOf(track))
                         check(result is AddToPlaylistResult.Added || result is AddToPlaylistResult.AlreadyInList)
                     } else {
-                        check(AppGraph.playlistActions.removeFromPlaylist(id, known.getValue(id).take(1)) == RemoveTracksResult.Removed)
+                        check(AppGraph.playlistActions.removeFromPlaylist(id, requireNotNull(known.getValue(id).value).take(1)) == RemoveTracksResult.Removed)
                     }
                     changes.remove(id)
-                    if (add) known.remove(id) else known[id] = emptyList()
+                    known.getValue(id).value = if (add) null else emptyList()
                 }
                 dismiss()
             } catch (e: CancellationException) { throw e }
@@ -90,7 +93,7 @@ internal fun SavedInSheet(track: Track, dismiss: () -> Unit) {
             finally { busy = false }
         }
     }
-    ModalBottomSheet(onDismissRequest = { if (!busy) dismiss() }, containerColor = Color(0xff202020),
+    ModalBottomSheet(sheetGesturesEnabled = false, dragHandle = null, onDismissRequest = { if (!busy) dismiss() }, containerColor = Color(0xff202020),
         contentColor = Color.White, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true,
             confirmValueChange = { !busy || it != SheetValue.Hidden })) {
         Column(Modifier.fillMaxHeight(.94f).padding(horizontal = 16.dp).imePadding()) {
@@ -106,7 +109,7 @@ internal fun SavedInSheet(track: Track, dismiss: () -> Unit) {
             }
             if (error.isNotEmpty()) Text(error, color = Color.LightGray)
             @Composable fun target(p: Playlist) {
-                val entries = known[p.id]
+                val entries = known.getValue(p.id).value
                 val saved = !entries.isNullOrEmpty()
                 val checked = changes[p.id] ?: saved
                 Row(Modifier.fillMaxWidth().height(66.dp).clickable(enabled = !busy && entries != null) {
@@ -125,17 +128,18 @@ internal fun SavedInSheet(track: Track, dismiss: () -> Unit) {
                     }
                 }
             }
-            val results = targets.filter { it.name.contains(query, true) }.let { if (sorted) it.sortedBy { p -> p.name.lowercase() } else it }
-            val (saved, other) = results.partition { !known[it.id].isNullOrEmpty() }
+            val results = remember(targets, query, sorted) {
+                val matches = targets.filter { it.name.contains(query, true) }
+                if (sorted) matches.sortedBy { it.name.lowercase() } else matches
+            }
             LazyColumn(Modifier.weight(1f)) {
-                items(saved, key = { it.id }) { target(it) }
                 item("filter") {
                     Row(Modifier.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         TextField(query, { query = it }, Modifier.weight(1f), placeholder = { Text("Find playlist") }, singleLine = true)
                         TextButton(onClick = { sorted = !sorted }) { Text(if (sorted) "A–Z" else "Sort") }
                     }
                 }
-                items(other, key = { it.id }) { target(it) }
+                items(results, key = { "playlist:" + it.id }, contentType = { "playlist" }) { target(it) }
             }
             Button(onClick = ::save, enabled = !busy, modifier = Modifier.align(Alignment.CenterHorizontally).padding(8.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = green, contentColor = Color.Black)) {
