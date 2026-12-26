@@ -98,31 +98,33 @@ internal fun AboutSection(vm: SettingsViewModel, contentPadding: PaddingValues) 
             )
         }
         item(key = "auto") {
-            SettingsSwitchRow(
-                stringResource(R.string.settings_update_auto), s.updateCheck, { v -> vm.change { it.copy(updateCheck = v) } },
-                icon = R.drawable.ic_refresh, subtitle = stringResource(R.string.settings_update_auto_sub),
-            )
+            SettingsCard(padding = 0.dp) {
+                SettingsSwitchRow(
+                    stringResource(R.string.settings_update_auto), s.updateCheck, { v -> vm.change { it.copy(updateCheck = v) } },
+                    icon = R.drawable.ic_refresh, subtitle = stringResource(R.string.settings_update_auto_sub),
+                )
+            }
         }
         item(key = "g_links") { SettingsGroupHeader(stringResource(R.string.settings_group_project)) }
         item(key = "github") {
-            SettingsRow(
-                stringResource(R.string.settings_github), icon = R.drawable.ic_external_link,
-                subtitle = GITHUB_URL.removePrefix("https://"), onClick = { openUrl(context, GITHUB_URL) },
-            )
-        }
-        item(key = "licenses") {
-            SettingsRow(
-                stringResource(R.string.settings_licenses), icon = R.drawable.ic_info, chevron = true,
-                onClick = { nav.navigate(Screen.Settings(SettingsSection.Licenses)) },
-            )
-        }
-        item(key = "crashes") {
-            SettingsRow(
-                stringResource(R.string.settings_crash_logs), icon = R.drawable.ic_warning,
-                subtitle = stringResource(R.string.settings_crash_logs_sub),
-                value = caches.crashLogs.toString(), valueMono = true,
-                trailing = if (caches.crashLogs > 0) ({ ShadeTextButton(stringResource(R.string.settings_clear), { confirmCrashes = true }) }) else null,
-            )
+            SettingsCard(padding = 0.dp) {
+                SettingsRow(
+                    stringResource(R.string.settings_github), icon = R.drawable.ic_external_link,
+                    subtitle = GITHUB_URL.removePrefix("https://"), onClick = { openUrl(context, GITHUB_URL) },
+                )
+                SettingsDivider()
+                SettingsRow(
+                    stringResource(R.string.settings_licenses), icon = R.drawable.ic_info, chevron = true,
+                    onClick = { nav.navigate(Screen.Settings(SettingsSection.Licenses)) },
+                )
+                SettingsDivider()
+                SettingsRow(
+                    stringResource(R.string.settings_crash_logs), icon = R.drawable.ic_warning,
+                    subtitle = stringResource(R.string.settings_crash_logs_sub),
+                    value = caches.crashLogs.toString(), valueMono = true,
+                    trailing = if (caches.crashLogs > 0) ({ ShadeTextButton(stringResource(R.string.settings_clear), { confirmCrashes = true }) }) else null,
+                )
+            }
         }
         item(key = "fonts") { SettingsNote(stringResource(R.string.fonts_license)) }
     }

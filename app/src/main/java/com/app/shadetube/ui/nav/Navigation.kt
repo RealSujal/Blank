@@ -84,6 +84,8 @@ interface Navigator {
     fun open(destination: Destination, autoplay: Boolean = false)
     fun back()
     fun switchTab(tab: Tab)
+    fun showSearchResults(query: String)
+    var pendingSearch: String?
 
     fun openNowPlaying(panel: NowPlayingPanel = NowPlayingPanel.None)
     fun closeNowPlaying()

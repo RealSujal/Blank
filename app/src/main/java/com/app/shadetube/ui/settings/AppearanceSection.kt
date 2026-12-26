@@ -91,72 +91,83 @@ internal fun AppearanceSection(vm: SettingsViewModel, contentPadding: PaddingVal
     SettingsScaffold(stringResource(R.string.settings_appearance), contentPadding) {
         item(key = "covers") {
             SettingsGroupHeader("Now Playing artwork")
-            listOf("Normal", "Expanded", "Animated").forEach { option ->
-                SettingsSwitchRow(option, mode.value == option, { enabled ->
-                    if (enabled) {
-                        mode.value = option
-                        prefs.edit().putString("mode", option).apply()
-                    }
-                }, icon = R.drawable.ic_music_note, subtitle = when (option) {
-                    "Animated" -> "Use a chosen video when available"
-                    "Expanded" -> "Edge-to-edge cover"
-                    else -> "Square cover"
-                })
+            SettingsCard(padding = 0.dp) {
+                listOf("Normal", "Expanded", "Animated").forEach { option ->
+                    SettingsSwitchRow(option, mode.value == option, { enabled ->
+                        if (enabled) {
+                            mode.value = option
+                            prefs.edit().putString("mode", option).apply()
+                        }
+                    }, icon = R.drawable.ic_music_note, subtitle = when (option) {
+                        "Animated" -> "Use a chosen video when available"
+                        "Expanded" -> "Edge-to-edge cover"
+                        else -> "Square cover"
+                    })
+                }
             }
         }
         current?.let { track ->
             item(key = "clip") {
-                SettingsRow("Choose animated artwork", icon = R.drawable.ic_music_note, value = track.name,
-                    onClick = { pending = track.id; picker.launch(arrayOf("video/*")) })
-                if (prefs.contains("clip:" + track.id)) SettingsRow("Remove animated artwork", icon = R.drawable.ic_minus,
-                    onClick = { prefs.edit().remove("clip:" + track.id).apply(); mode.value = "Normal"
-                        prefs.edit().putString("mode", "Normal").apply() })
+                SettingsCard(padding = 0.dp) {
+                    SettingsRow("Choose animated artwork", icon = R.drawable.ic_music_note, value = track.name,
+                        onClick = { pending = track.id; picker.launch(arrayOf("video/*")) })
+                    if (prefs.contains("clip:" + track.id)) SettingsRow("Remove animated artwork", icon = R.drawable.ic_minus,
+                        onClick = { prefs.edit().remove("clip:" + track.id).apply(); mode.value = "Normal"
+                            prefs.edit().putString("mode", "Normal").apply() })
+                }
             }
         }
         item(key = "g_theme") { SettingsGroupHeader(stringResource(R.string.settings_theme)) }
         item(key = "theme") {
-            SegmentedPill(
-                options = listOf(stringResource(R.string.theme_system), stringResource(R.string.theme_dark), stringResource(R.string.theme_light)),
-                selectedIndex = THEMES.indexOf(s.theme).coerceAtLeast(0),
-                onSelect = { i -> vm.change { it.copy(theme = THEMES[i]) } },
-                modifier = Modifier.padding(horizontal = 20.dp),
-            )
+            SettingsCard(padding = 0.dp) {
+                SegmentedPill(
+                    options = listOf(stringResource(R.string.theme_system), stringResource(R.string.theme_dark), stringResource(R.string.theme_light)),
+                    selectedIndex = THEMES.indexOf(s.theme).coerceAtLeast(0),
+                    onSelect = { i -> vm.change { it.copy(theme = THEMES[i]) } },
+                    modifier = Modifier.padding(horizontal = 20.dp),
+                )
+            }
         }
         item(key = "g_accent") { SettingsGroupHeader(stringResource(R.string.settings_accent_mode)) }
         item(key = "accent_modes") {
-            RadioGroup(
-                options = listOf(
-                    stringResource(R.string.accent_from_artwork) to stringResource(R.string.settings_accent_artwork_sub),
-                    stringResource(R.string.accent_fixed) to stringResource(R.string.settings_accent_fixed_sub),
-                    stringResource(R.string.accent_material_you) to
-                        if (materialYou) stringResource(R.string.settings_accent_system_sub) else stringResource(R.string.settings_accent_system_unavailable),
-                ),
-                selected = ACCENT_MODES.indexOf(s.accentMode),
-                onSelect = { i -> vm.change { it.copy(accentMode = ACCENT_MODES[i]) } },
-                enabled = listOf(true, true, materialYou),
-            )
+            SettingsCard(padding = 0.dp) {
+                RadioGroup(
+                    options = listOf(
+                        stringResource(R.string.accent_from_artwork) to stringResource(R.string.settings_accent_artwork_sub),
+                        stringResource(R.string.accent_fixed) to stringResource(R.string.settings_accent_fixed_sub),
+                        stringResource(R.string.accent_material_you) to
+                            if (materialYou) stringResource(R.string.settings_accent_system_sub) else stringResource(R.string.settings_accent_system_unavailable),
+                    ),
+                    selected = ACCENT_MODES.indexOf(s.accentMode),
+                    onSelect = { i -> vm.change { it.copy(accentMode = ACCENT_MODES[i]) } },
+                    enabled = listOf(true, true, materialYou),
+                )
+            }
         }
         if (s.accentMode == AccentMode.Fixed) {
             item(key = "palette") {
-                AccentPicker(
-                    hex = s.fixedAccent,
-                    onPick = { hex -> vm.change { it.copy(fixedAccent = hex) } },
-                )
+                SettingsCard(padding = 0.dp) {
+                    AccentPicker(
+                        hex = s.fixedAccent,
+                        onPick = { hex -> vm.change { it.copy(fixedAccent = hex) } },
+                    )
+                }
             }
         }
         item(key = "g_motion") { SettingsGroupHeader(stringResource(R.string.settings_group_motion_language)) }
         item(key = "motion") {
-            SettingsSwitchRow(
-                stringResource(R.string.settings_reduce_motion), s.reduceMotion, { v -> vm.change { it.copy(reduceMotion = v) } },
-                icon = R.drawable.ic_sparkle, subtitle = stringResource(R.string.settings_reduce_motion_sub),
-            )
-        }
-        item(key = "language") {
-            SettingsRow(
-                stringResource(R.string.settings_language), icon = R.drawable.ic_info,
-                value = languageLabels[LANGUAGES.indexOf(s.language).coerceAtLeast(0)],
-                onClick = { languageDialog = true },
-            )
+            SettingsCard(padding = 0.dp) {
+                SettingsSwitchRow(
+                    stringResource(R.string.settings_reduce_motion), s.reduceMotion, { v -> vm.change { it.copy(reduceMotion = v) } },
+                    icon = R.drawable.ic_sparkle, subtitle = stringResource(R.string.settings_reduce_motion_sub),
+                )
+                SettingsDivider()
+                SettingsRow(
+                    stringResource(R.string.settings_language), icon = R.drawable.ic_info,
+                    value = languageLabels[LANGUAGES.indexOf(s.language).coerceAtLeast(0)],
+                    onClick = { languageDialog = true },
+                )
+            }
         }
     }
     if (languageDialog) {

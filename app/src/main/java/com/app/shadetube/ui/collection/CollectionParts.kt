@@ -1,10 +1,7 @@
 package com.app.shadetube.ui.collection
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.border
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -76,29 +73,15 @@ fun CollectionHero(
 ) {
     val x = ShadeTheme.extras
     if (album) {
-        Column(modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            val jacket = RoundedCornerShape(2.dp)
-            Box(Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp, bottom = 24.dp)
-                .size(236.dp).graphicsLayer {
-                    rotationY = -3f
-                    rotationX = 2f
-                    cameraDistance = 16f * density
-                }.coverShadow(24.dp, jacket)
-                .background(x.outline, jacket).padding(end = 3.dp, bottom = 3.dp)) {
-                cover()
-                Box(Modifier.matchParentSize().border(1.dp, Color.White.copy(alpha = .16f), jacket)
-                    .background(Brush.horizontalGradient(
-                        0f to Color.Black.copy(alpha = .24f), .015f to Color.White.copy(alpha = .18f),
-                        .035f to Color.Transparent, 1f to Color.Transparent)))
-            }
-            if (!overline.isNullOrBlank()) Text(overline.uppercase(), style = ShadeMono.overline, color = x.text2)
-            Text(title, Modifier.padding(top = 6.dp, bottom = 10.dp), style = MaterialTheme.typography.displayMedium,
-                color = x.text1, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f, fill = false)) { owner?.invoke() }
-                if (!meta.isNullOrBlank()) Text(" · $meta", color = x.text2, style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
+        Column(modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.size(236.dp).coverShadow(16.dp, RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp))) { cover() }
+            Spacer(Modifier.height(18.dp))
+            Text(title, style = ShadeTextStyles.heroTitle, color = x.text1, maxLines = 3,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center, overflow = TextOverflow.Ellipsis)
+            owner?.invoke()
+            val details = listOfNotNull(overline, meta).filter { it.isNotBlank() }.joinToString(" · ")
+            if (details.isNotBlank()) Text(details, Modifier.padding(top = 6.dp), color = x.text2,
+                style = MaterialTheme.typography.bodySmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             if (!description.isNullOrBlank()) Text(description, color = x.text2, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
         return
@@ -161,8 +144,8 @@ fun OwnerLine(name: String, badge: String?, avatar: String? = "", onClick: (() -
 fun PlayShuffleRow(playing: Boolean, enabled: Boolean, onPlay: () -> Unit, onShuffle: () -> Unit, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         androidx.compose.material3.Button(onPlay, Modifier.weight(1f).height(48.dp), enabled = enabled,
-            colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = ShadeTheme.accent.accent, contentColor = ShadeTheme.accent.onAccent)) {
-            com.app.shadetube.ui.components.ShadeIcon(if (playing) R.drawable.ic_pause else R.drawable.ic_play, null, tint = ShadeTheme.accent.onAccent)
+            colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFF20D760), contentColor = Color.Black)) {
+            com.app.shadetube.ui.components.ShadeIcon(if (playing) R.drawable.ic_pause else R.drawable.ic_play, null, tint = Color.Black)
             Spacer(Modifier.width(8.dp))
             Text(stringResource(if (playing) R.string.player_pause_cd else R.string.action_play))
         }
@@ -175,35 +158,6 @@ fun PlayShuffleRow(playing: Boolean, enabled: Boolean, onPlay: () -> Unit, onShu
 
 /** A chip of the collection chip row. */
 data class ChipSpec(val label: String, val icon: Int?, val selected: Boolean, val onClick: () -> Unit)
-
-@Composable
-internal fun AlbumControls(playing: Boolean, enabled: Boolean, play: () -> Unit, shuffle: () -> Unit, actions: List<ChipSpec>) {
-    val palette = ShadeTheme.accent
-    val x = ShadeTheme.extras
-    val buttons = listOf(ChipSpec(stringResource(R.string.action_shuffle), R.drawable.ic_shuffle, false, shuffle)) + actions
-    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 18.dp)) {
-        val inset = if (maxWidth >= 328.dp) 16.dp else 6.dp
-        Row(Modifier.fillMaxWidth().padding(horizontal = inset)
-            .horizontalScroll(androidx.compose.foundation.rememberScrollState()),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(((maxWidth - inset * 2 - 56.dp - 48.dp * buttons.size)
-                / buttons.size).coerceIn(0.dp, 16.dp))) {
-            com.app.shadetube.ui.components.ShadeIconButton(
-                if (playing) R.drawable.ic_pause else R.drawable.ic_play,
-                stringResource(if (playing) R.string.player_pause_cd else R.string.action_play), play,
-                Modifier.background(palette.accent, CircleShape), tint = palette.onAccent, size = 56.dp, enabled = enabled)
-            buttons.forEachIndexed { i, c ->
-                val icon = c.icon ?: return@forEachIndexed
-                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(40.dp).border(1.dp, if (c.selected) palette.accent else x.outline, CircleShape))
-                    com.app.shadetube.ui.components.ShadeIconButton(icon, c.label, c.onClick,
-                        tint = if (c.selected) palette.accent else x.text2, size = 48.dp, iconSize = 20.dp,
-                        enabled = i != 0 || enabled)
-                }
-            }
-        }
-    }
-}
 
 /** Chip row 36 (spacing 8, scrolls horizontally). */
 @Composable

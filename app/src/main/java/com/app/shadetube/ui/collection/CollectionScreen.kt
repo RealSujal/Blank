@@ -1,5 +1,7 @@
 package com.app.shadetube.ui.collection
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Color
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -328,7 +330,6 @@ fun CollectionContent(ui: CollectionUi, a: CollectionActions, contentPadding: Pa
     val scrolled by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
     if (s.loadingRows > 0 && s.filter.isEmpty()) LoadMoreEffect(listState, a.onLoadMore)
     Box(Modifier.fillMaxSize().background(x.surface0)) {
-        if (ui.kind == CollectionKind.Album) AccentWash(Modifier.fillMaxWidth().padding(top = 60.dp).height(400.dp))
 
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             ShadeTopBar(
@@ -340,7 +341,7 @@ fun CollectionContent(ui: CollectionUi, a: CollectionActions, contentPadding: Pa
                             R.drawable.ic_search, stringResource(R.string.playlist_search_hint), a.onSearchToggle,
                             tint = if (ui.searchOpen) ShadeTheme.accent.accent else x.text1, size = 48.dp,
                         )
-                        if (ui.kind != CollectionKind.Album || scrolled) ShadeIconButton(R.drawable.ic_more_vertical, stringResource(R.string.common_more_cd), a.onMore, tint = x.text1, size = 48.dp)
+                        ShadeIconButton(R.drawable.ic_more_vertical, stringResource(R.string.common_more_cd), a.onMore, tint = x.text1, size = 48.dp)
                     }
                 },
             )
@@ -392,7 +393,7 @@ private fun CollectionList(ui: CollectionUi, a: CollectionActions, listState: La
         contentPadding = PaddingValues(top = 8.dp, bottom = contentPadding.calculateBottomPadding() + 24.dp),
     ) {
         item(key = "hero") { Hero(ui, header, a) }
-        if (!album) item(key = "buttons") {
+        item(key = "buttons") {
             PlayShuffleRow(playingThis, s.displayed.isNotEmpty(), a.onPlay, a.onShuffle, Modifier.padding(top = 20.dp))
         }
         item(key = "chips") {
@@ -415,22 +416,12 @@ private fun CollectionList(ui: CollectionUi, a: CollectionActions, listState: La
                 add(ChipSpec(stringResource(R.string.library_sort), R.drawable.ic_sort, s.sort != TrackSort.Custom, a.onSort))
 
             }
-            if (album) {
-                AlbumControls(playingThis, s.displayed.isNotEmpty(), a.onPlay, a.onShuffle,
-                    chips + ChipSpec(stringResource(R.string.common_more_cd), R.drawable.ic_more_vertical, false, a.onMore))
-            } else ChipRow(chips, Modifier.padding(top = 12.dp))
+            ChipRow(chips, Modifier.padding(top = 12.dp))
         }
         if (ui.sync.inProgress) {
             item(key = "sync") { SyncCard(ui.sync, a.onPauseSync, a.onResumeSync, Modifier.padding(top = 12.dp)) }
         }
-        item(key = "gap") {
-            if (album) androidx.compose.foundation.layout.Row(
-                Modifier.fillMaxWidth().padding(start = 22.dp, end = 52.dp, top = 24.dp, bottom = 8.dp),
-                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween) {
-                Text("TITLE", style = com.app.shadetube.ui.theme.ShadeMono.overline, color = x.text3)
-                Text("LENGTH", style = com.app.shadetube.ui.theme.ShadeMono.overline, color = x.text3)
-            } else Spacer(Modifier.height(10.dp))
-        }
+        item(key = "gap") { Spacer(Modifier.height(10.dp)) }
         val empty = s.empty
         if (s.displayed.isEmpty()) {
             item(key = "empty") {
@@ -502,7 +493,7 @@ private fun Hero(ui: CollectionUi, header: CollectionHeader, a: CollectionAction
     }
     val albumLabel = header.label as? HeaderLabel.Album
     val meta = when {
-        albumLabel != null -> listOfNotNull(count, total).joinToString(" · ")
+        albumLabel != null -> listOfNotNull(albumLabel.year.ifEmpty { null }, count, total).joinToString(" · ")
         else -> listOfNotNull(count, total).joinToString(" · ")
     }
     val ownerName = when (val o = header.owner) {
@@ -515,11 +506,25 @@ private fun Hero(ui: CollectionUi, header: CollectionHeader, a: CollectionAction
             if (ui.kind == CollectionKind.Liked) LikedCover(148.dp)
             else if (s.owned && header.label == HeaderLabel.SpotifyPlaylist && playlistKey(ui.id) != null) {
                 SpotifyCover(ui.id) { Artwork(header.images, 148.dp, kind = com.app.shadetube.ui.components.ArtworkKind.Playlist) }
-            } else Artwork(header.images, if (albumLabel != null) 236.dp else 148.dp, kind = if (albumLabel != null) com.app.shadetube.ui.components.ArtworkKind.Album else com.app.shadetube.ui.components.ArtworkKind.Playlist)
+            } else if (albumLabel != null) {
+                androidx.compose.foundation.layout.Box(Modifier.graphicsLayer {
+                    rotationY = -15f
+                    rotationX = 4f
+                    cameraDistance = 18f * density
+                    shadowElevation = 24.dp.toPx()
+                }) {
+                    Artwork(header.images, 236.dp, kind = com.app.shadetube.ui.components.ArtworkKind.Album)
+                    androidx.compose.foundation.layout.Box(Modifier.matchParentSize().background(
+                        androidx.compose.ui.graphics.Brush.horizontalGradient(
+                            0f to Color.Black.copy(.42f), .018f to Color.White.copy(.18f),
+                            .032f to Color.Black.copy(.22f), .05f to Color.Transparent,
+                            1f to Color.White.copy(.04f))))
+                }
+            } else Artwork(header.images, 148.dp, kind = com.app.shadetube.ui.components.ArtworkKind.Playlist)
         },
         title = header.title,
         overline = albumLabel?.let { l ->
-            (listOf(albumTypeText(l.type)) + l.secondaryTypes + listOfNotNull(l.year.ifEmpty { null })).joinToString(" · ")
+            (listOf(albumTypeText(l.type)) + l.secondaryTypes).joinToString(" · ")
         },
         owner = {
             if (ui.kind == CollectionKind.Liked) {

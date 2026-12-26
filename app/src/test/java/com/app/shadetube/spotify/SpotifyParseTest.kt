@@ -329,7 +329,8 @@ class SpotifyParseTest {
                 """{"artistUnion":{"uri":"spotify:artist:x","profile":{"name":"X"},"stats":{"monthlyListeners":12345},
                   "discography":{"topTracks":{"items":[{"track":{"uri":"spotify:track:1","name":"One"}},{"track":{"name":"no uri"}}]},
                     "popularReleasesAlbums":{"items":[{"uri":"spotify:album:a","name":"A"},{"name":"no uri"}]}},
-                  "relatedContent":{"relatedArtists":{"items":[{"uri":"spotify:artist:y","profile":{"name":"Y"}}]}}}}""",
+                  "relatedContent":{"featuringV2":{"items":[{"data":{"uri":"spotify:playlist:p","name":"Featured"}}]},
+                    "relatedArtists":{"items":[{"uri":"spotify:artist:y","profile":{"name":"Y"}}]}}}}""",
             ),
         )
         assertEquals("X", ap.artist.name)
@@ -337,6 +338,8 @@ class SpotifyParseTest {
         assertEquals(1, ap.topTracks.size)
         assertEquals(1, ap.albums.size)
         assertEquals("Y", ap.similar[0].name)
+        assertEquals("spotify:playlist:p", ap.featured.single().id)
+        assertEquals(false, ap.featured.single().countKnown)
     }
 
     @Test

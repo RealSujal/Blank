@@ -1,5 +1,11 @@
 package com.app.shadetube.ui.components
 
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.composed
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -216,7 +222,7 @@ fun TrackRow(
         title = track.name,
         subtitle = track.artistLine,
         artworkUrl = url,
-        modifier = modifier,
+        modifier = if (dragging || blocked) modifier else modifier.queueSwipe(track),
         duration = remember(track.durationMs) { if (track.durationMs > 0) formatDuration(track.durationMs.toLong()) else null },
         isCurrent = isCurrent,
         isPlaying = isPlaying,
@@ -236,7 +242,40 @@ fun TrackRow(
     )
 }
 
-/** Album rows show a 2-digit mono number (28 wide) instead of the cover; bars when it is the current track. */
+internal fun Modifier.queueSwipe(track: Track): Modifier = composed {
+    if (androidx.compose.ui.platform.LocalInspectionMode.current) return@composed this
+    val nav = com.app.shadetube.ui.nav.LocalNavigator.current
+    val message = stringResource(R.string.snackbar_added_to_queue)
+    val distance = remember(track.id) { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val latest = androidx.compose.runtime.rememberUpdatedState(track)
+    this.pointerInput(track.id) {
+        val threshold = 72.dp.toPx()
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            val start = awaitTouchSlopOrCancellation(down.id) { change, delta ->
+                if (delta.x > kotlin.math.abs(delta.y)) change.consume()
+            } ?: return@awaitEachGesture
+            try {
+                distance.floatValue = (start.position.x - down.position.x).coerceIn(0f, threshold)
+                while (true) {
+                    val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                    if (change.isConsumed) break
+                    if (!change.pressed) {
+                        if (distance.floatValue >= threshold && latest.value.playable) {
+                            com.app.shadetube.AppGraph.player.enqueue(listOf(latest.value))
+                            nav.message(message)
+                        }
+                        break
+                    }
+                    distance.floatValue = (distance.floatValue + change.positionChange().x).coerceIn(0f, threshold)
+                    change.consume()
+                }
+            } finally { distance.floatValue = 0f }
+        }
+    }.offset { IntOffset(distance.floatValue.roundToInt(), 0) }
+}
+
+/** Album rows show a number instead of the cover, or bars for the current track. */
 @Composable
 fun TrackNumber(number: Int, isCurrent: Boolean = false, isPlaying: Boolean = false) {
     Box(Modifier.width(28.dp), contentAlignment = Alignment.Center) {

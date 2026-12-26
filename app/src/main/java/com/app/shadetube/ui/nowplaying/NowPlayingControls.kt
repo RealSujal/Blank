@@ -1,5 +1,9 @@
 package com.app.shadetube.ui.nowplaying
 
+import com.app.shadetube.ui.nav.Screen
+import com.app.shadetube.library.CollectionKind
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.size
@@ -49,7 +53,26 @@ internal fun NowPlayingTopBar(overline: String, name: String, onCollapse: () -> 
     val x = ShadeTheme.extras
     Row(modifier.fillMaxWidth().height(48.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         ShadeIconButton(R.drawable.ic_chevron_down, stringResource(R.string.player_collapse_cd), onCollapse, tint = x.text1, size = 48.dp)
-        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+        val nav = com.app.shadetube.ui.nav.LocalNavigator.current
+        val queue by com.app.shadetube.AppGraph.player.queue.collectAsStateWithLifecycle()
+        Column(Modifier.weight(1f).clickable(enabled = name.isNotEmpty()) {
+            val uri = queue.context.uri
+            val id = uri.substringAfter(':')
+            nav.closeNowPlaying()
+            when {
+                uri.startsWith("album:") -> nav.navigate(Screen.Collection(CollectionKind.Album, id))
+                uri.startsWith("playlist:") -> nav.navigate(Screen.Collection(CollectionKind.Playlist, id))
+                uri == "liked" -> nav.navigate(Screen.Collection(CollectionKind.Liked, ""))
+                uri.startsWith("artist:") -> nav.navigate(Screen.Artist(id))
+                uri.startsWith("smart:") -> nav.navigate(Screen.SmartList(id))
+                uri.startsWith("local") || uri == "files" -> nav.navigate(Screen.LocalFiles)
+                uri == "search" -> nav.showSearchResults(queue.context.name)
+                uri == "queue" -> nav.openNowPlaying(com.app.shadetube.ui.nav.NowPlayingPanel.Queue)
+                uri.startsWith("podcast:") -> nav.navigate(Screen.PodcastShow(id))
+                uri.startsWith("iradio:") -> nav.navigate(Screen.Broadcast())
+                else -> nav.navigate(Screen.Home)
+            }
+        }, horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 overline,
                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, letterSpacing = 0.sp),

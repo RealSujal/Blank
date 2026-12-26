@@ -1,5 +1,6 @@
 package com.app.shadetube.ui.components
 
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -96,7 +97,6 @@ fun MiniPlayer(
     val accent = ShadeTheme.accent
     val x = ShadeTheme.extras
     val reduce = ShadeTheme.reduceMotion
-    val output = com.app.shadetube.ui.nowplaying.rememberOutputLabel()
     val green = com.app.shadetube.ui.theme.ShadeTheme.accent.accent
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(2.dp)
     val scope = rememberCoroutineScope()
@@ -186,12 +186,12 @@ fun MiniPlayer(
                             Spacer(Modifier.width(4.dp))
                         }
                         Text(
-                            if (output.second) "$title · $artist" else title, style = MaterialTheme.typography.titleSmall.copy(lineHeight = 18.sp), color = x.text1,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            title, modifier = Modifier.weight(1f).then(if (reduce) Modifier else Modifier.basicMarquee(iterations = Int.MAX_VALUE)), style = MaterialTheme.typography.titleSmall.copy(lineHeight = 18.sp), color = x.text1,
+                            maxLines = 1, overflow = TextOverflow.Clip,
                         )
                     }
                     Text(
-                        if (output.second) output.first else artist, style = MaterialTheme.typography.bodySmall, color = if (output.second) green else x.text2,
+                        artist, style = MaterialTheme.typography.bodySmall, color = x.text2,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -204,7 +204,6 @@ fun MiniPlayer(
                 Spacer(Modifier.width(8.dp))
 
             }
-            if (output.second) ShadeIcon(R.drawable.ic_headphones, output.first, tint = green, size = 24.dp)
             Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                 Box(Modifier.size(42.dp).border(1.dp, x.text1, androidx.compose.foundation.shape.CircleShape))
                 PlayPauseButton(isPlaying, onPlayPause, size = 48, iconSize = 22)

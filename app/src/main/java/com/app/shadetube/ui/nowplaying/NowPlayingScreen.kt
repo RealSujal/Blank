@@ -140,6 +140,7 @@ fun NowPlayingScreen(panel: NowPlayingPanel, panelRequest: Int, onClose: () -> U
                 val full = AppGraph.session.api.track(original.id)
                 if (full.id == original.id) details = original.copy(
                     album = original.album.copy(id = full.album.id.ifBlank { original.album.id },
+                        releaseDate = full.album.releaseDate.ifBlank { original.album.releaseDate },
                         images = (full.album.images + original.album.images).distinctBy { it.url }),
                     artists = full.artists.ifEmpty { original.artists })
             } catch (e: CancellationException) { throw e }
@@ -346,21 +347,15 @@ fun NowPlayingScreen(panel: NowPlayingPanel, panelRequest: Int, onClose: () -> U
             ) {
                 if (kind != ItemKind.Song || f < .96f) SheetDragHandle()
                 if (kind == ItemKind.Song && f > .96f) {
-                    val context = LocalContext.current
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        val green = com.app.shadetube.ui.theme.ShadeTheme.accent.accent
-                        ShadeIconButton(if (route.second) R.drawable.ic_headphones else R.drawable.ic_speaker,
-                            "Connect", { showOutput = true }, tint = green, size = 40.dp)
-                        Text(route.first, Modifier.weight(1f).clickable { showOutput = true }, color = green,
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                            horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically) {
+                            ShadeIconButton(R.drawable.ic_blank_lyrics, "Lyrics", { tab = 1; sheet.expand() }, tint = x.text2, size = 48.dp)
+                            ShadeIconButton(if (route.second) R.drawable.ic_headphones else R.drawable.ic_speaker,
+                                "Devices", { showOutput = true }, tint = x.text2, size = 48.dp)
+                            ShadeIconButton(R.drawable.ic_blank_queue, "Queue", { tab = 0; sheet.expand() }, tint = x.text2, size = 48.dp)
+                        }
+                        Text(route.first, Modifier.clickable { showOutput = true }, color = x.text2,
                             maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
-                        ShadeIconButton(R.drawable.ic_share, "Share", {
-                            TrackLinks.share(context, t, TrackLinks.url(t, player.source.value.match?.videoId))
-                        }, tint = x.text1, size = 48.dp)
-                        ShadeIconButton(R.drawable.ic_blank_queue, "Queue", { tab = 0; sheet.expand() }, tint = x.text1, size = 48.dp)
-                    }
-                    Text("Lyrics preview", Modifier.padding(horizontal = 16.dp).fillMaxWidth()
-                        .background(Color.White.copy(alpha = .07f), RoundedCornerShape(4.dp))
-                        .clickable { tab = 1; sheet.expand() }.padding(14.dp), color = x.text1)
                 } else SegmentedPill(
                     options = listOf(
                         stringResource(R.string.player_tab_queue),
@@ -557,7 +552,7 @@ private fun FullPlayer(
             Box(
                 Modifier
                     .sizeIn(maxWidth = maxCover, maxHeight = maxCover)
-                        .aspectRatio(1f, matchHeightConstraintsFirst = true)
+                    .aspectRatio(1f)
                         .shadow(18.dp, RoundedCornerShape(3.dp)),
             ) {
                 Artwork(
@@ -760,9 +755,17 @@ private fun FullPlayer(
         }
     } else {
         Column(modifier) {
-            Spacer(Modifier.height(22.dp))
-            if (immersive) Spacer(Modifier.weight(1f)) else cover(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp))
-            if (openLyrics != null && !immersive && kind == ItemKind.Song) LyricPeek(t.id, openLyrics)
+            Spacer(Modifier.height(12.dp))
+            if (immersive) Spacer(Modifier.weight(1f)) else androidx.compose.foundation.layout.BoxWithConstraints(
+                Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp)
+            ) {
+                cover(Modifier.fillMaxSize())
+                if (openLyrics != null && kind == ItemKind.Song && maxHeight >= maxWidth + 52.dp) {
+                    Box(Modifier.align(Alignment.BottomCenter).height((maxHeight - maxWidth).coerceAtMost(74.dp))) {
+                        LyricPeek(t.id, openLyrics)
+                    }
+                }
+            }
             Spacer(Modifier.height(16.dp))
             controls()
         }
@@ -905,7 +908,7 @@ private fun CompactHeader(t: Track, kind: ItemKind, onClick: () -> Unit, modifie
 @Composable
 internal fun rememberOutputLabel(): Pair<String, Boolean> {
     val context = LocalContext.current
-    val phone = stringResource(R.string.player_output_phone)
+    val phone = "Your Phone"
     val headphones = stringResource(R.string.player_output_headphones)
     var label by remember { mutableStateOf(OutputSwitcher.label(context, phone, headphones)) }
     DisposableEffect(context) {

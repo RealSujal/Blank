@@ -69,7 +69,7 @@ internal fun NetworkChoices(s: Settings) {
     SettingsRow("On mobile data", icon = R.drawable.ic_speed, value = qualityLabel(s.meteredQuality), onClick = { mobile = true })
     mobile?.let { cell ->
         val options = listOf(AudioQuality.Lossless, AudioQuality.High, AudioQuality.Normal)
-        Choices(if (cell) "Mobile data" else "Wi-Fi", listOf("Lossless", "High", "Normal · YouTube only"),
+        Choices(if (cell) "Mobile data" else "Wi-Fi", listOf("Lossless", "High", "Normal"),
             options.indexOf(if (cell) s.meteredQuality else s.quality), { mobile = null }) { i ->
             SettingsStore.update { if (cell) it.copy(meteredQuality = options[i]) else it.copy(quality = options[i]) }
             AppGraph.player.sourcesChanged()
@@ -79,25 +79,13 @@ internal fun NetworkChoices(s: Settings) {
 
 @Composable
 internal fun PlaybackSourceButton(source: CurrentSource, badge: String?) {
-    val settings by SettingsStore.flow.collectAsStateWithLifecycle()
     var menu by remember { mutableStateOf(false) }
-    val track by AppGraph.player.current.collectAsStateWithLifecycle()
-    val providers = track?.let { AudioAddon.sources(settings, it) }.orEmpty().filter { it.enabled }
-    val active = source.addonName.ifBlank { if (source.match != null) "YouTube" else "Audio" }
     com.app.shadetube.ui.components.SheetMenuRow(com.app.shadetube.R.drawable.ic_equalizer, "Change quality", { menu = true })
     if (menu) {
-        val choices = providers.flatMap { provider ->
-            AudioAddon.qualities(provider).map { quality -> provider to quality }
-        }
-        val options = choices.map { (p, quality) -> p.name + if (quality == AudioQuality.High) " · High" else " · Lossless" }
-        val title = when {
-            source.addonName.isNotBlank() -> "$active · ${source.requestedTier} requested"
-            providers.isEmpty() -> "Add a source in Settings → Sources"
-            else -> badge ?: "Audio quality"
-        }
-        Choices(title, options + "YouTube · Normal", -1, { menu = false }) { i ->
-            if (i == options.size) AppGraph.player.switchSource(AudioQuality.Normal)
-            else choices[i].let { (p, quality) -> AppGraph.player.switchSource(quality, p.secret) }
+        val qualities = listOf(AudioQuality.Lossless, AudioQuality.High, AudioQuality.Normal)
+        Choices(badge ?: "Change quality", listOf("Lossless", "High", "Normal"),
+            qualities.indexOfFirst { it.name.equals(source.requestedTier, true) }, { menu = false }) { i ->
+            AppGraph.player.switchSource(qualities[i])
         }
     }
 }
@@ -141,7 +129,7 @@ internal fun AddonsSection(vm: SettingsViewModel, contentPadding: PaddingValues)
         item {
             SettingsGroupHeader("Play order")
             if (message.isNotEmpty()) Text(message, Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
-            Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(18.dp)).background(card)) {
+            SettingsCard(padding = 0.dp) {
                 sources.forEachIndexed { i, source ->
                     Row(Modifier.fillMaxWidth().height(120.dp).clickable(enabled = !busy) { menu = i }
                         .padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -198,7 +186,7 @@ internal fun AddonsSection(vm: SettingsViewModel, contentPadding: PaddingValues)
                 SettingsRow("Add from a link", icon = R.drawable.ic_link, subtitle = "Paste a manifest URL",
                     chevron = true, enabled = !busy, onClick = { edit = -1 })
             }
-            Text("Enabled add-ons are tried first. Normal quality uses YouTube only.",
+            Text("Enabled add-ons are tried first. YouTube is the final fallback.",
                 Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
         }
     }

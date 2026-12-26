@@ -47,6 +47,7 @@ data class AlbumRef(
     val id: String = "",
     val name: String = "",
     val images: List<Image> = emptyList(),
+    val releaseDate: String = "",
 )
 
 data class Track(
@@ -155,6 +156,8 @@ data class ArtistPage(
     /** Compilations, live, appears-on... */
     val other: List<Album> = emptyList(),
     val similar: List<Artist> = emptyList(),
+    val featured: List<Playlist> = emptyList(),
+    val biography: String = "",
 )
 
 data class SearchResults(

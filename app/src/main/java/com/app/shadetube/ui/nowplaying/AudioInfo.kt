@@ -40,6 +40,7 @@ private fun WaveMark(ink: Color) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AudioInfoButton(facts: StreamFacts?, source: CurrentSource, modifier: Modifier,
     track: com.app.shadetube.catalog.Track? = null, details: Boolean = false) {
@@ -55,7 +56,7 @@ internal fun AudioInfoButton(facts: StreamFacts?, source: CurrentSource, modifie
     val ink = MaterialTheme.colorScheme.onSurface.copy(alpha = .68f)
     if (details) {
         com.app.shadetube.ui.components.SheetMenuRow(com.app.shadetube.R.drawable.ic_info,
-            "View song details", { open = true })
+            "Song Info", { open = true })
     } else {
         val label = facts?.badge ?: return
         Box(modifier.clickable(role = Role.Button, onClickLabel = "Audio information") { open = true },
@@ -74,26 +75,46 @@ internal fun AudioInfoButton(facts: StreamFacts?, source: CurrentSource, modifie
     }
     }
     if (!open) return
-    Dialog(onDismissRequest = { open = false }) {
-        Surface(shape = RoundedCornerShape(26.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(22.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    WaveMark(MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.width(10.dp))
-                    Text(if (details) "Song details" else facts?.badge ?: "Audio information", fontSize = 21.sp, fontWeight = FontWeight.Bold)
+    val route = rememberOutputLabel()
+    if (!details) {
+        ModalBottomSheet(onDismissRequest = { open = false }) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                Text("Signal path", Modifier.align(Alignment.CenterHorizontally), style = MaterialTheme.typography.titleLarge)
+                val format = listOfNotNull(facts?.codec, facts?.bits?.let { "$it-bit" },
+                    facts?.rate?.let { "${it / 1000.0} kHz" }, facts?.bitrate?.let { "${it / 1000} kbps" }).joinToString(" · ")
+                val channels = when (val count = facts?.channels) {
+                    1 -> "Mono"; 2 -> "Stereo"; null -> "Unknown"; else -> "$count channels"
                 }
-                HorizontalDivider()
+                listOf("Source" to provider, "Stream" to format, "Channels" to channels,
+                    "Android" to "Final sample rate and processing unverified", "Output" to route.first).forEach { (label, value) ->
+                    Row {
+                        Text("●   ", color = MaterialTheme.colorScheme.primary)
+                        Column {
+                            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(value)
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
+    Dialog(onDismissRequest = { open = false }) {
+        Surface(shape = RoundedCornerShape(18.dp), color = Color(0xff101012), contentColor = Color.White) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Song Info", fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 track?.let { song ->
-                    InfoLine("Song", song.name)
-                    InfoLine("Artist", song.artistLine)
+                    Text(song.name)
+                    Text(song.artistLine, color = Color.LightGray)
+                    if (song.listenCount > 0) InfoLine("Listens", song.listenCount.toString())
                     if (song.album.name.isNotBlank()) InfoLine("Album", song.album.name)
+                    if (song.album.releaseDate.isNotBlank()) InfoLine("Release date", song.album.releaseDate)
                     if (song.trackNumber > 0) InfoLine("Track", song.trackNumber.toString())
                     val seconds = song.durationMs / 1000
                     if (seconds > 0) InfoLine("Duration", "%d:%02d".format(seconds / 60, seconds % 60))
                     InfoLine("Explicit", if (song.explicitContent) "Yes" else "No")
-                    if (song.id.startsWith("spotify:track:")) InfoLine("Spotify", song.id.substringAfterLast(':'))
-                    HorizontalDivider()
                 }
                 InfoLine("Source", provider)
                 if (provider == "YouTube" && source.fallback.isNotEmpty()) InfoLine("Fallback", source.fallback)
@@ -105,9 +126,7 @@ internal fun AudioInfoButton(facts: StreamFacts?, source: CurrentSource, modifie
                 facts?.channels?.let { InfoLine("Channels", when (it) { 1 -> "Mono"; 2 -> "Stereo"; else -> it.toString() }) }
                 facts?.bitrate?.let { InfoLine("Average bitrate", "${it / 1000} kbps") }
                 HorizontalDivider()
-                Text("These details describe the source stream. Android or Bluetooth may change the audio before it reaches your headphones.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, lineHeight = 18.sp)
-                TextButton({ open = false }, Modifier.align(Alignment.End)) { Text("Done") }
+                TextButton({ open = false }, Modifier.fillMaxWidth()) { Text("Done", color = Color.White) }
             }
         }
     }
@@ -115,8 +134,9 @@ internal fun AudioInfoButton(facts: StreamFacts?, source: CurrentSource, modifie
 
 @Composable
 private fun InfoLine(label: String, value: String) {
+    HorizontalDivider(color = Color.White.copy(alpha = .13f))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(label, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
-        Text(value, Modifier.weight(1f, fill = false), fontWeight = FontWeight.Medium, fontSize = 14.sp)
+        Text(value, Modifier.weight(1.6f), textAlign = androidx.compose.ui.text.style.TextAlign.End, fontWeight = FontWeight.Medium, fontSize = 14.sp)
     }
 }

@@ -70,7 +70,7 @@ fun SettingsScreen(contentPadding: PaddingValues, section: SettingsSection) {
         SettingsSection.Account -> AccountSection(vm, contentPadding, showSpotify = true)
         SettingsSection.Connections -> AccountSection(vm, contentPadding, showSpotify = false)
         SettingsSection.Playback -> PlaybackSection(vm, contentPadding)
-        SettingsSection.Sound -> SoundSection(vm, contentPadding)
+        SettingsSection.Sound -> PlaybackSection(vm, contentPadding)
         SettingsSection.Appearance -> AppearanceSection(vm, contentPadding)
         SettingsSection.Downloads -> DownloadsSection(vm, contentPadding)
         SettingsSection.LocalMusic -> LocalMusicSection(vm, contentPadding)
@@ -115,8 +115,7 @@ private fun SettingsRoot(vm: SettingsViewModel, contentPadding: PaddingValues) {
     fun open(section: SettingsSection) = nav.navigate(Screen.Settings(section))
     var query by rememberSaveable { mutableStateOf("") }
     val rows = listOf(
-        SettingsLink(stringResource(R.string.settings_playback), "Autoplay, crossfade and preloading", R.drawable.ic_play) { open(SettingsSection.Playback) },
-        SettingsLink("Audio & Quality", "Wi-Fi · ${qualityLabel(s.quality)}   /   Mobile · ${qualityLabel(s.meteredQuality)}", R.drawable.ic_volume_high) { open(SettingsSection.Sound) },
+        SettingsLink(stringResource(R.string.settings_playback), "Audio quality, autoplay and crossfade", R.drawable.ic_play) { open(SettingsSection.Playback) },
         SettingsLink("Add-ons", "Sources and play order", R.drawable.ic_link) { open(SettingsSection.Addons) },
         SettingsLink("Accounts & Sync", connectionsSummary(scrobble), R.drawable.ic_user) { open(SettingsSection.Connections) },
         SettingsLink("Library & Storage", "Cache and device storage", R.drawable.ic_storage) { open(SettingsSection.Storage) },
@@ -232,23 +231,29 @@ private fun AccountSection(vm: SettingsViewModel, contentPadding: PaddingValues,
             }
             if (state == SessionState.LoggedIn) {
                 if (profile.username.isNotEmpty()) item(key = "user") {
-                    SettingsRow(stringResource(R.string.settings_spotify_username), icon = R.drawable.ic_user, value = profile.username, valueMono = true)
+                    SettingsCard(padding = 0.dp) {
+                        SettingsRow(stringResource(R.string.settings_spotify_username), icon = R.drawable.ic_user, value = profile.username, valueMono = true)
+                    }
                 }
                 item(key = "logout") {
-                    SettingsRow(
-                        stringResource(R.string.settings_sign_out), icon = R.drawable.ic_logout, destructive = true,
-                        onClick = { confirmLogout = true },
-                    )
+                    SettingsCard(padding = 0.dp) {
+                        SettingsRow(
+                            stringResource(R.string.settings_sign_out), icon = R.drawable.ic_logout, destructive = true,
+                            onClick = { confirmLogout = true },
+                        )
+                    }
                 }
             }
             item(key = "spnote") { SettingsNote(stringResource(R.string.settings_spotify_note), icon = R.drawable.ic_lock) }
         }
         item(key = "g_scrobble") { SettingsGroupHeader(stringResource(R.string.settings_scrobbling)) }
         item(key = "scrobble") {
-            SettingsSwitchRow(
-                stringResource(R.string.settings_scrobble_enabled), s.scrobbleEnabled, vm::setScrobbleEnabled,
-                icon = R.drawable.ic_history, subtitle = stringResource(R.string.settings_scrobble_enabled_sub),
-            )
+            SettingsCard(padding = 0.dp) {
+                SettingsSwitchRow(
+                    stringResource(R.string.settings_scrobble_enabled), s.scrobbleEnabled, vm::setScrobbleEnabled,
+                    icon = R.drawable.ic_history, subtitle = stringResource(R.string.settings_scrobble_enabled_sub),
+                )
+            }
         }
         item(key = "lastfm") {
             LastfmCard(

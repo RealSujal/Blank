@@ -133,7 +133,7 @@ internal fun OutputPanel(label: String, song: String, headphones: Boolean, dismi
                     ShadeIcon(if (headphones) R.drawable.ic_headphones else R.drawable.ic_speaker, "Change device", tint = green, size = 44.dp)
                 }
             }
-            TextButton(onClick = switch) { Text("Choose audio output", color = Color.LightGray) }
+            TextButton(onClick = switch) { Text(if (headphones) "Your Phone · Switch output" else "Choose audio output", color = Color.LightGray) }
             Spacer(Modifier.weight(1f))
             FilledTonalButton(onClick = {
                 runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)) }

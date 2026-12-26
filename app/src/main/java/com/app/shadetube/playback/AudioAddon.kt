@@ -129,20 +129,26 @@ internal object AudioAddon {
     suspend fun first(sources: List<AudioSource>, track: Track, quality: AudioQuality,
                       preferred: String? = null,
                       lookup: suspend (String, Track, String) -> DirectStream? = ::resolve): Hit? {
-        if (quality == AudioQuality.Normal) return null
         val active = sources.filter { it.enabled && it.secret.isNotBlank() && (preferred == null || preferred == it.secret) }.distinctBy { it.secret }
         if (active.isEmpty()) return null
         return withTimeoutOrNull(3600L) {
-            for (source in active) {
-                val tier = if (source.secret == JIO) "high" else if (preferred != null || source.tier == "auto") {
-                    if (quality == AudioQuality.Lossless) "lossless" else "high"
-                } else source.tier
-                val budget = if (preferred != null || active.size == 1) 3400L else
-                    (3400L / active.size).coerceAtLeast(900L)
+            val tiers = when (quality) {
+                AudioQuality.Lossless -> listOf("lossless", "high", "normal")
+                AudioQuality.High -> listOf("high", "normal")
+                AudioQuality.Normal -> listOf("normal")
+            }
+            val timedOut = mutableSetOf<String>()
+            for (tier in tiers) for (source in active) {
+                if (source.secret in timedOut) continue
+                if (source.secret == JIO && tier != "high") continue
+                if (preferred == null && source.tier == "high" && tier == "lossless") continue
+                val budget = (3400L / active.size).coerceAtLeast(900L)
                 val stream = try {
-                    withTimeoutOrNull(budget) { lookup(source.secret, track, tier) }
+                    val response = withTimeoutOrNull(budget) { Result.success(lookup(source.secret, track, tier)) }
+                    if (response == null) timedOut.add(source.secret)
+                    response?.getOrNull()
                 } catch (e: CancellationException) { throw e }
-                catch (_: IOException) { null }
+                catch (_: IOException) { timedOut.add(source.secret); null }
                 if (stream != null) return@withTimeoutOrNull Hit(stream, source, tier)
             }
             null

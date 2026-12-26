@@ -94,11 +94,14 @@ internal fun SettingsScaffold(
     val nav = LocalNavigator.current
     val x = ShadeTheme.extras
     val dir = LocalLayoutDirection.current
-    Column(modifier.fillMaxSize().background(x.surface0)) {
+    Column(modifier.fillMaxSize().background(if (x.isDark) Color.Black else x.surface0)) {
         ShadeTopBar(
             modifier = Modifier.statusBarsPadding(),
             onNavigate = { nav.back() },
-            title = title,
+            center = {
+                Text(title, Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleLarge,
+                    color = x.text1, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            },
             actions = actions,
         )
         header?.invoke(this)
@@ -390,7 +393,7 @@ internal fun SettingsCard(
             .padding(horizontal = 16.dp)
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(if (x.isDark) Color(0xff121110) else x.surface1)
+            .background(if (x.isDark) Color(0xff0d0d0e) else x.surface1)
             .border(1.dp, x.outlineVariant, RoundedCornerShape(16.dp))
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
             .padding(padding),
@@ -424,7 +427,7 @@ internal fun durationText(ms: Long): String {
 
 @Composable
 internal fun SettingsDivider(modifier: Modifier = Modifier) {
-    Box(modifier.padding(horizontal = 20.dp, vertical = 4.dp).fillMaxWidth().height(1.dp).background(ShadeTheme.extras.surface3))
+    Box(modifier.fillMaxWidth().height(1.dp).background(ShadeTheme.extras.outlineVariant))
 }
 
 @Preview(widthDp = 412)

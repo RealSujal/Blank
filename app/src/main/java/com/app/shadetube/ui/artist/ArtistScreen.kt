@@ -1,5 +1,6 @@
 package com.app.shadetube.ui.artist
 
+import com.app.shadetube.ui.components.queueSwipe
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -248,6 +249,12 @@ fun ArtistContent(
                             }
                         }
                     }
+                    val latest = (state.page.albums + state.page.singles).filter { it.firstReleaseDate.isNotBlank() }
+                        .maxByOrNull { it.firstReleaseDate }
+                    if (latest != null) item(key = "latest") {
+                        SectionHeader("Latest release", Modifier.padding(top = 20.dp))
+                        CardStrip(listOf(LibraryBrowser.browseAlbumCard(latest, false)), 132.dp, a.onOpen)
+                    }
                     if (popular != null) {
                         item(key = "popular-h") { SectionHeader(stringResource(R.string.artist_popular), Modifier.padding(top = 24.dp)) }
                         val shown = if (showAll) popular.shown else popular.shown.take(POPULAR_COLLAPSED)
@@ -255,6 +262,7 @@ fun ArtistContent(
                             val current = t.id.isNotEmpty() && t.id == now.trackId
                             TrackRow(
                                 title = t.name,
+                                modifier = Modifier.queueSwipe(t),
                                 subtitle = popularSubtitle(t),
                                 artworkUrl = null,
                                 isCurrent = current,
@@ -290,9 +298,24 @@ fun ArtistContent(
                         }
                         item(key = "releases-s") { CardStrip(releases[idx].cards, 132.dp, a.onOpen) }
                     }
+                    if (state.page.featured.isNotEmpty()) item(key = "featured") {
+                        SectionHeader("Featured playlists", Modifier.padding(top = 24.dp))
+                        CardStrip(com.app.shadetube.ui.search.playlistCards(state.page.featured), 132.dp, a.onOpen)
+                    }
                     if (similar != null) {
                         item(key = "similar-h") { SectionHeader(stringResource(R.string.artist_similar), Modifier.padding(top = 24.dp)) }
                         item(key = "similar-s") { CardStrip(similar.cards, 96.dp, a.onOpen) }
+                    }
+                    item(key = "about-artist") {
+                        val artist = state.page.artist
+                        SectionHeader("About ${artist.name}", Modifier.padding(top = 24.dp))
+                        val info = listOf(artist.type, artist.country, artist.beginYear, artist.disambiguation,
+                            artist.tags.joinToString(", "), state.page.biography,
+                            if (artist.listenCount > 0) "${artist.listenCount} " +
+                                if (artist.id.startsWith("spotify:")) "monthly listeners" else "listens" else ""
+                        ).filter { it.isNotBlank() }
+                        Text(info.joinToString("\n").ifEmpty { "Artist information unavailable" },
+                            Modifier.padding(20.dp), color = x.text2)
                     }
                 }
             }

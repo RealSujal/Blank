@@ -211,7 +211,7 @@ fun HomeContent(ui: HomeUi, actions: HomeActions, contentPadding: PaddingValues)
                 contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 24.dp),
             ) {
                 item(key = "header", contentType = "header") {
-                    HomeHeader(ui.profileName, ui.avatarUrl, actions.onProfile, ui.feed as? HomeFeed.Spotify, showAvatar = !LocalWindowLayout.current.useRail || LocalWindowLayout.current.compactHeight)
+            HomeHeader()
                     if (!androidx.compose.ui.platform.LocalInspectionMode.current) ContinueCard()
                 }
                 val spotify = ui.feed as? HomeFeed.Spotify
@@ -268,12 +268,8 @@ fun HomeContent(ui: HomeUi, actions: HomeActions, contentPadding: PaddingValues)
 }
 
 @Composable
-private fun HomeHeader(name: String, avatarUrl: String, onProfile: () -> Unit, feed: HomeFeed.Spotify?, showAvatar: Boolean = true) {
+private fun HomeHeader() {
     val x = ShadeTheme.extras
-    val locale = uiLocale()
-    val day = remember(locale) {
-        LocalDate.now().dayOfWeek.getDisplayName(TextStyle.FULL_STANDALONE, locale).replaceFirstChar { it.titlecase(locale) }
-    }
     val g = remember { greeting(LocalTime.now().hour) }
     val text = run {
         stringResource(
@@ -286,26 +282,11 @@ private fun HomeHeader(name: String, avatarUrl: String, onProfile: () -> Unit, f
         )
     }
     Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp)) {
-        Row(Modifier.fillMaxWidth().height(52.dp).clickable(onClick = onProfile), verticalAlignment = Alignment.CenterVertically) {
-            ShadeIcon(R.drawable.ic_album, null, tint = ShadeTheme.accent.accent, size = 19.dp)
-            Text("Blank", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleSmall, color = x.text1)
-            Spacer(Modifier.width(18.dp))
-            Text(if (name.isBlank()) "GUEST" else "SPOTIFY · ${name.uppercase(locale)}",
-                Modifier.weight(1f), style = com.app.shadetube.ui.theme.ShadeMono.overline,
-                maxLines = 1, overflow = TextOverflow.Ellipsis, color = x.text3)
-            if (showAvatar) ProfileAvatar(avatarUrl, name, onClick = onProfile, size = 28.dp)
-        }
+        Spacer(Modifier.height(24.dp))
         val display = MaterialTheme.typography.displayMedium
         Text("$text,", style = display, color = x.text1)
         Text("what should we play?", style = display.copy(fontWeight = FontWeight.Normal,
             fontSize = 31.sp, letterSpacing = (-1.6).sp), color = x.text1)
-        val date = LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("MMM d", locale))
-        Text("$day · $date".uppercase(locale), Modifier.padding(top = 18.dp),
-            style = com.app.shadetube.ui.theme.ShadeMono.overline, color = x.text3)
-        if (feed?.playlistCount != null && feed.albumCount != null) {
-            Text("SPOTIFY · ${feed.playlistCount} PLAYLISTS · ${feed.albumCount} ALBUMS",
-                Modifier.padding(top = 3.dp), style = com.app.shadetube.ui.theme.ShadeMono.overline, color = x.text3)
-        }
     }
 }
 

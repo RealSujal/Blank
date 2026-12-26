@@ -109,7 +109,7 @@ object SpotifyParse {
         var album = AlbumRef()
         val a = at(d, "albumOfTrack")
         if (isObj(a)) {
-            album = AlbumRef(str(a, "uri"), str(a, "name"), imagesFrom(at(at(a, "coverArt"), "sources")))
+            album = AlbumRef(str(a, "uri"), str(a, "name"), imagesFrom(at(at(a, "coverArt"), "sources")), dateFrom(at(a, "date")))
             if (artists.isEmpty()) artists = artistRefsFrom(at(a, "artists"))
         } else if (albumCtx != null) {
             album = albumCtx
@@ -447,7 +447,20 @@ object SpotifyParse {
             val d = if (isObj(at(it, "data"))) at(it, "data") else it
             if (str(d, "uri").isNotEmpty()) artistFrom(d) else null
         }
-        return ArtistPage(artist = artist, topTracks = top, albums = albums, similar = similar)
+        val related = at(a, "relatedContent")
+        val featured = listOf("featuringV2", "featuring", "discoveredOnV2", "discoveredOn").flatMap { key ->
+            arr(at(at(related, key), "items")).mapNotNull { row ->
+                val data = if (isObj(at(row, "data"))) at(row, "data") else row
+                if (str(data, "uri").startsWith("spotify:playlist:")) {
+                    playlistFrom(data).copy(countKnown = false)
+                } else null
+            }
+        }.distinctBy { it.id }
+        val latest = at(at(a, "discography"), "latest")
+        val releases = if (str(latest, "uri").startsWith("spotify:album:")) listOf(albumFrom(latest, false)) else emptyList()
+        val bio = plainText(str(at(at(a, "profile"), "biography"), "text"))
+        return ArtistPage(artist = artist, topTracks = top, albums = (albums + releases).distinctBy { it.id },
+            similar = similar, featured = featured, biography = bio)
     }
 
     /** areEntitiesInLibrary: data.lookup[] of { _uri, data: { saved: bool } } (parsed defensively), parallel to the ids. */

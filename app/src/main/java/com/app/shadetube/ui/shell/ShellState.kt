@@ -107,6 +107,14 @@ class ShellState(
         selectTab(tab, popToRoot = false)
     }
 
+    override var pendingSearch by mutableStateOf<String?>(null)
+
+    override fun showSearchResults(query: String) {
+        closeNowPlaying()
+        pendingSearch = query
+        selectTab(Tab.Search, popToRoot = true)
+    }
+
     /**
      * Bottom bar / rail tap: another tab restores its stack; the current tab pops to its root, or — already at the
      * root — scrolls the root screen to the top ([ScrollToTopRequests]).

@@ -72,7 +72,7 @@ enum class ShadeTab(
     Home(R.string.nav_home, R.drawable.ic_home, R.drawable.ic_home),
     Search(R.string.nav_search, R.drawable.ic_search, R.drawable.ic_search),
     Library(R.string.nav_library, R.drawable.ic_library, R.drawable.ic_library),
-    Broadcast(R.string.nav_broadcast, R.drawable.ic_more_vertical, R.drawable.ic_more_vertical),
+    Broadcast(R.string.nav_broadcast, R.drawable.ic_user, R.drawable.ic_user),
 }
 
 /**
@@ -94,7 +94,7 @@ fun ShadeNavigationBar(
         ShadeNavItem(
             label = when (tab) {
                 ShadeTab.Library -> "Your Library"
-                ShadeTab.Broadcast -> "More"
+                ShadeTab.Broadcast -> "You"
                 else -> stringResource(tab.label)
             }, icon = tab.icon, selectedIcon = tab.selectedIcon,
             badge = lib && libraryBadge,

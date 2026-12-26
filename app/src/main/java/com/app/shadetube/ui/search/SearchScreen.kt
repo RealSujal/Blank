@@ -109,6 +109,13 @@ import com.app.shadetube.ui.theme.ShadeTubeThemeOf
 fun SearchScreen(contentPadding: PaddingValues) {
     val vm: SearchViewModel = viewModel()
     val nav = LocalNavigator.current
+    LaunchedEffect(nav.pendingSearch) {
+        val query = nav.pendingSearch ?: return@LaunchedEffect
+        vm.closeGenre()
+        vm.onTextChange(query)
+        vm.selectTab(SearchResultTab.All)
+        nav.pendingSearch = null
+    }
     val context = LocalContext.current
     val localRes = LocalResources.current
     val state by vm.state.collectAsStateWithLifecycle()
@@ -570,7 +577,7 @@ private fun tabTitle(t: SearchResultTab): String = stringResource(
 
 private fun albumCards(list: List<Album>) = list.map { LibraryBrowser.browseAlbumCard(it) }
 private fun artistCards(list: List<Artist>) = list.map { LibraryBrowser.browseArtistCard(it) }
-private fun playlistCards(list: List<Playlist>) = list.map { p ->
+internal fun playlistCards(list: List<Playlist>) = list.map { p ->
     Card(
         p.name, HomeRepository.playlistSubtitle(p.countKnown, p.totalTracks, p.ownerName), p.images,
         Destination.playlist(p.id), playable = true, placeholder = CardPlaceholder.Playlist,
@@ -579,7 +586,39 @@ private fun playlistCards(list: List<Playlist>) = list.map { p ->
 
 private fun LazyListScope.allTab(r: ResultsState.Ready, now: NowPlayingState, a: SearchActions) {
     val res = r.results
-    if (res.tracks.isNotEmpty()) {
+    val query = r.query.trim().lowercase()
+    fun score(name: String): Int {
+        val title = name.trim().lowercase()
+        return when {
+            title == query -> 3
+            title.startsWith(query) -> 2
+            title.contains(query) -> 1
+            else -> 0
+        }
+    }
+    val artist = res.artists.maxByOrNull { score(it.name) }
+    val album = res.albums.maxByOrNull { score(it.name) }
+    val artistScore = artist?.let { score(it.name) } ?: 0
+    val albumScore = album?.let { score(it.name) } ?: 0
+    val songScore = res.tracks.firstOrNull()?.let { score(it.name) } ?: -1
+    val top = when {
+        artist != null && album != null && artistScore == 3 && albumScore == 3 -> {
+            val artists = artistCards(listOf(artist))
+            val albums = albumCards(listOf(album))
+            if (album.name == r.query.trim() && artist.name != album.name) albums + artists
+            else artists + albums
+        }
+        artist != null && artistScore > 0 && artistScore >= maxOf(albumScore, songScore) -> artistCards(listOf(artist))
+        album != null && albumScore > 0 && albumScore >= songScore -> albumCards(listOf(album))
+        else -> emptyList()
+    }
+    val start = if (top.isEmpty()) 1 else 0
+    if (top.isNotEmpty()) {
+        item(key = "top-entity") {
+            SectionHeader(stringResource(R.string.search_top_result))
+            CardStrip(top, if (top.size > 1) 120.dp else 132.dp, { a.onOpen(it.destination) })
+        }
+    } else if (res.tracks.isNotEmpty()) {
         item(key = "top-track") {
             val first = res.tracks.first()
             val palette = ShadeTheme.extras
@@ -592,7 +631,7 @@ private fun LazyListScope.allTab(r: ResultsState.Ready, now: NowPlayingState, a:
             }
         }
     }
-    if (res.tracks.size > 1) {
+    if (res.tracks.size > start) {
         item(key = "songs-h") {
             SectionHeader(
                 stringResource(R.string.search_tab_songs),
@@ -600,7 +639,7 @@ private fun LazyListScope.allTab(r: ResultsState.Ready, now: NowPlayingState, a:
                 onAction = { a.onTab(SearchResultTab.Songs) },
             )
         }
-        songs(res.tracks, SearchRepository.ALL_TAB_TRACKS, now, a, start = 1)
+        songs(res.tracks, SearchRepository.ALL_TAB_TRACKS, now, a, start = start)
     }
     strip("artists", artistCards(res.artists), 96, R.string.search_tab_artists, SearchResultTab.Artists, a)
     strip("albums", albumCards(res.albums), 132, R.string.search_tab_albums, SearchResultTab.Albums, a)
