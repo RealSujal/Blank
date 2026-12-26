@@ -8,6 +8,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -112,67 +113,45 @@ private fun SettingsRoot(vm: SettingsViewModel, contentPadding: PaddingValues) {
     val profile by vm.profile.collectAsStateWithLifecycle()
     val scrobble by vm.scrobble.collectAsStateWithLifecycle()
     fun open(section: SettingsSection) = nav.navigate(Screen.Settings(section))
+    var query by rememberSaveable { mutableStateOf("") }
+    val rows = listOf(
+        SettingsLink(stringResource(R.string.settings_playback), "Autoplay, crossfade and preloading", R.drawable.ic_play) { open(SettingsSection.Playback) },
+        SettingsLink("Audio & Quality", "Wi-Fi · ${qualityLabel(s.quality)}   /   Mobile · ${qualityLabel(s.meteredQuality)}", R.drawable.ic_volume_high) { open(SettingsSection.Sound) },
+        SettingsLink("Add-ons", "Sources and play order", R.drawable.ic_link) { open(SettingsSection.Addons) },
+        SettingsLink("Accounts & Sync", connectionsSummary(scrobble), R.drawable.ic_user) { open(SettingsSection.Connections) },
+        SettingsLink("Library & Storage", "Cache and device storage", R.drawable.ic_storage) { open(SettingsSection.Storage) },
+        SettingsLink(stringResource(R.string.settings_appearance), "Theme, accent and artwork", R.drawable.ic_palette) { open(SettingsSection.Appearance) },
+        SettingsLink(stringResource(R.string.settings_download), "Offline music", R.drawable.ic_download) { open(SettingsSection.Downloads) },
+        SettingsLink(stringResource(R.string.settings_local_music), "Folders on this device", R.drawable.ic_folder) { open(SettingsSection.LocalMusic) },
+        SettingsLink(stringResource(R.string.settings_equalizer), stringResource(if (s.eqEnabled) R.string.settings_on else R.string.settings_off), R.drawable.ic_equalizer) { nav.navigate(Screen.Equalizer) },
+        SettingsLink(stringResource(R.string.settings_blocked), "Hidden tracks and artists", R.drawable.ic_block) { nav.navigate(Screen.Blocklist) },
+        SettingsLink("About & Help", "v${vm.currentVersion} · Updates", R.drawable.ic_info) { open(SettingsSection.About) },
+    )
+    val matches = rows.filter { (it.title + " " + it.detail).contains(query.trim(), ignoreCase = true) }
     SettingsScaffold(stringResource(R.string.settings_title), contentPadding) {
-        item(key = "account") {
-            Spacer(Modifier.height(8.dp))
-            AccountCard(
-                state = state, profile = profile,
-                onClick = { open(SettingsSection.Account) },
-                onLogin = { nav.startSpotifyLogin() },
-            )
-        }
-        item(key = "g_account") { SettingsGroupHeader(stringResource(R.string.settings_group_account)) }
-        item(key = "connections") {
-            SettingsRow(
-                stringResource(R.string.settings_connections), icon = R.drawable.ic_link,
-                value = connectionsSummary(scrobble), chevron = true, onClick = { open(SettingsSection.Connections) },
-            )
-        }
-        item(key = "audio_sources") {
-            SettingsGroupHeader(stringResource(R.string.settings_audio_quality))
-            SettingsRow("Sources", icon = R.drawable.ic_link, subtitle = "Choose audio providers and their priority",
-                chevron = true, onClick = { open(SettingsSection.Addons) })
-            NetworkChoices(s)
-        }
-        item(key = "g_listen") { SettingsGroupHeader(stringResource(R.string.settings_group_listening)) }
-        item(key = "playback") {
-            SettingsRow(stringResource(R.string.settings_playback), icon = R.drawable.ic_play, chevron = true, onClick = { open(SettingsSection.Playback) })
-        }
-        item(key = "sound") {
-            SettingsRow(stringResource(R.string.settings_sound), icon = R.drawable.ic_volume_high, chevron = true, onClick = { open(SettingsSection.Sound) })
-        }
-        item(key = "eq") {
-            SettingsRow(
-                stringResource(R.string.settings_equalizer), icon = R.drawable.ic_equalizer,
-                value = stringResource(if (s.eqEnabled) R.string.settings_on else R.string.settings_off),
-                chevron = true, onClick = { nav.navigate(Screen.Equalizer) },
-            )
-        }
-        item(key = "blocked") {
-            SettingsRow(stringResource(R.string.settings_blocked), icon = R.drawable.ic_block, chevron = true, onClick = { nav.navigate(Screen.Blocklist) })
-        }
-        item(key = "g_app") { SettingsGroupHeader(stringResource(R.string.settings_group_app)) }
-        item(key = "appearance") {
-            SettingsRow(stringResource(R.string.settings_appearance), icon = R.drawable.ic_palette, chevron = true, onClick = { open(SettingsSection.Appearance) })
-        }
-        item(key = "downloads") {
-            SettingsRow(stringResource(R.string.settings_download), icon = R.drawable.ic_download, chevron = true, onClick = { open(SettingsSection.Downloads) })
-        }
-        item(key = "local") {
-            SettingsRow(stringResource(R.string.settings_local_music), icon = R.drawable.ic_folder, chevron = true, onClick = { open(SettingsSection.LocalMusic) })
-        }
-        item(key = "storage") {
-            SettingsRow(stringResource(R.string.settings_storage), icon = R.drawable.ic_storage, chevron = true, onClick = { open(SettingsSection.Storage) })
-        }
-        item(key = "g_about") { SettingsGroupHeader(stringResource(R.string.settings_group_project)) }
-        item(key = "about") {
-            SettingsRow(
-                stringResource(R.string.settings_about), icon = R.drawable.ic_info, value = vm.currentVersion, valueMono = true,
-                chevron = true, onClick = { open(SettingsSection.About) },
-            )
+        item(key = "directory") {
+            if (query.isBlank()) AccountCard(state = state, profile = profile,
+                onClick = { open(SettingsSection.Account) }, onLogin = { nav.startSpotifyLogin() })
+            val x = ShadeTheme.extras
+            androidx.compose.material3.OutlinedTextField(
+                value = query, onValueChange = { query = it }, singleLine = true,
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                leadingIcon = { com.app.shadetube.ui.components.ShadeIcon(R.drawable.ic_search, null, tint = x.text3) },
+                placeholder = { Text("Search settings") },
+                colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(unfocusedBorderColor = x.outlineVariant))
+            SettingsCard(padding = 0.dp) {
+                if (matches.isEmpty()) Text("No matching settings", Modifier.padding(16.dp), color = x.text2)
+                matches.forEachIndexed { index, row ->
+                    if (index != 0) androidx.compose.material3.HorizontalDivider(color = x.outlineVariant)
+                    SettingsRow(row.title, icon = row.icon, subtitle = row.detail, chevron = true, onClick = row.open)
+                }
+            }
         }
     }
 }
+
+private data class SettingsLink(val title: String, val detail: String, val icon: Int, val open: () -> Unit)
 
 @Composable
 private fun connectionsSummary(s: ScrobbleState): String {

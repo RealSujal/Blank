@@ -102,8 +102,8 @@ internal fun TransportRow(
         ShadeIconButton(R.drawable.ic_prev, stringResource(R.string.player_prev_cd), onPrev, tint = x.text1, size = 56.dp, iconSize = 36.dp)
         ShadeIconButton(if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play,
             if (isPlaying) "Pause" else "Play", onPlayPause,
-            modifier = Modifier.background(androidx.compose.ui.graphics.Color.White, CircleShape),
-            tint = androidx.compose.ui.graphics.Color.Black, size = 60.dp, iconSize = 34.dp)
+            modifier = Modifier.background(ShadeTheme.accent.accent, CircleShape),
+            tint = ShadeTheme.accent.onAccent, size = 60.dp, iconSize = 28.dp)
         ShadeIconButton(R.drawable.ic_next, stringResource(R.string.player_next_cd), onNext, tint = x.text1, size = 48.dp, iconSize = 30.dp)
         if (timer != null) ShadeIconButton(R.drawable.ic_sleep_timer, "Sleep timer", timer, tint = x.text1, size = 44.dp)
 

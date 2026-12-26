@@ -21,6 +21,7 @@ import com.app.shadetube.ui.components.ShadeDialog
 import com.app.shadetube.ui.components.ShadeTextButton
 import com.app.shadetube.ui.nav.LocalNavigator
 import com.app.shadetube.ui.nav.Screen
+import androidx.compose.ui.unit.dp
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -36,7 +37,6 @@ private val ALT_SOURCES = listOf("off", "piped", "invidious")
 internal fun PlaybackSection(vm: SettingsViewModel, contentPadding: PaddingValues) {
     val s by vm.settings.collectAsStateWithLifecycle()
     var dialog by remember { mutableStateOf<String?>(null) }
-    val qualities = listOf(AudioQuality.Lossless, AudioQuality.High, AudioQuality.Normal)
     val altLabels = listOf(
         stringResource(R.string.settings_alt_off),
         stringResource(R.string.settings_alt_piped),
@@ -44,55 +44,42 @@ internal fun PlaybackSection(vm: SettingsViewModel, contentPadding: PaddingValue
     )
     var crossfade by remember(s.crossfadeSec) { mutableFloatStateOf(s.crossfadeSec.toFloat()) }
     SettingsScaffold(stringResource(R.string.settings_playback), contentPadding) {
-        item(key = "g_quality") { SettingsGroupHeader(stringResource(R.string.settings_audio_quality)) }
-        item(key = "quality") {
-            SettingsRow(
-                stringResource(R.string.settings_quality_wifi), icon = R.drawable.ic_wifi, value = qualityLabel(s.quality),
-                onClick = { dialog = "quality" },
-            )
+        item(key = "streaming") {
+            SettingsGroupHeader("Streaming")
+            SettingsCard(padding = 0.dp) {
+                NetworkChoices(s)
+            }
         }
-        item(key = "metered") {
-            SettingsRow(
-                stringResource(R.string.settings_quality_metered), icon = R.drawable.ic_speed, value = qualityLabel(s.meteredQuality),
-                onClick = { dialog = "metered" },
-            )
-        }
-        item(key = "g_play") { SettingsGroupHeader(stringResource(R.string.settings_playback)) }
-        item(key = "preload") {
-            SettingsSwitchRow(
-                stringResource(R.string.settings_preload_next), s.preloadNext, { v -> vm.change { it.copy(preloadNext = v) } },
-                icon = R.drawable.ic_next, subtitle = stringResource(R.string.settings_preload_next_sub),
-            )
-        }
-        item(key = "sponsor") {
-            SettingsSwitchRow(
-                stringResource(R.string.settings_skip_sponsor), s.sponsorBlockEnabled, { v -> vm.change { it.copy(sponsorBlockEnabled = v) } },
-                icon = R.drawable.ic_swap_source, subtitle = stringResource(R.string.settings_skip_sponsor_sub),
-            )
-        }
-        item(key = "smart") {
-            SettingsSwitchRow(
-                stringResource(R.string.settings_smart_shuffle), s.smartShuffle, { v -> vm.change { it.copy(smartShuffle = v) } },
-                icon = R.drawable.ic_shuffle_smart, subtitle = stringResource(R.string.settings_smart_shuffle_sub),
-            )
-        }
-        item(key = "cross") {
-            SettingsSliderRow(
-                title = stringResource(R.string.settings_crossfade),
-                value = crossfade,
-                valueLabel = if (crossfade.roundToInt() == 0) stringResource(R.string.settings_crossfade_off)
-                else stringResource(R.string.settings_crossfade_value, crossfade.roundToInt()),
-                onValueChange = { crossfade = it },
-                onValueChangeFinished = { vm.change { it.copy(crossfadeSec = crossfade.roundToInt().coerceIn(0, 12)) } },
-                valueRange = 0f..12f, steps = 11,
-                subtitle = stringResource(R.string.settings_crossfade_sub),
-            )
-        }
-        item(key = "endless") {
-            SettingsSwitchRow(
-                stringResource(R.string.settings_autoplay_similar), s.endlessPlayback, { v -> vm.change { it.copy(endlessPlayback = v) } },
-                icon = R.drawable.ic_radio,
-            )
+        item(key = "g_play") { SettingsGroupHeader("Playing") }
+        item(key = "playing") {
+            SettingsCard(padding = 0.dp) {
+                SettingsSwitchRow(
+                    stringResource(R.string.settings_preload_next), s.preloadNext, { v -> vm.change { it.copy(preloadNext = v) } },
+                    icon = R.drawable.ic_next, subtitle = stringResource(R.string.settings_preload_next_sub),
+                )
+                SettingsSwitchRow(
+                    stringResource(R.string.settings_skip_sponsor), s.sponsorBlockEnabled, { v -> vm.change { it.copy(sponsorBlockEnabled = v) } },
+                    icon = R.drawable.ic_swap_source, subtitle = stringResource(R.string.settings_skip_sponsor_sub),
+                )
+                SettingsSwitchRow(
+                    stringResource(R.string.settings_smart_shuffle), s.smartShuffle, { v -> vm.change { it.copy(smartShuffle = v) } },
+                    icon = R.drawable.ic_shuffle_smart, subtitle = stringResource(R.string.settings_smart_shuffle_sub),
+                )
+                SettingsSliderRow(
+                    title = stringResource(R.string.settings_crossfade),
+                    value = crossfade,
+                    valueLabel = if (crossfade.roundToInt() == 0) stringResource(R.string.settings_crossfade_off)
+                    else stringResource(R.string.settings_crossfade_value, crossfade.roundToInt()),
+                    onValueChange = { crossfade = it },
+                    onValueChangeFinished = { vm.change { it.copy(crossfadeSec = crossfade.roundToInt().coerceIn(0, 12)) } },
+                    valueRange = 0f..12f, steps = 11,
+                    subtitle = stringResource(R.string.settings_crossfade_sub),
+                )
+                SettingsSwitchRow(
+                    stringResource(R.string.settings_autoplay_similar), s.endlessPlayback, { v -> vm.change { it.copy(endlessPlayback = v) } },
+                    icon = R.drawable.ic_radio,
+                )
+            }
         }
         item(key = "g_alt") { SettingsGroupHeader(stringResource(R.string.settings_fallback_source)) }
         item(key = "alt") {
@@ -113,17 +100,6 @@ internal fun PlaybackSection(vm: SettingsViewModel, contentPadding: PaddingValue
         item(key = "altnote") { SettingsNote(stringResource(R.string.settings_alt_note)) }
     }
     when (dialog) {
-        "quality", "metered" -> {
-            val metered = dialog == "metered"
-            SettingsChoiceDialog(
-                title = stringResource(if (metered) R.string.settings_quality_metered else R.string.settings_quality_wifi),
-                options = qualities.map { qualityLabel(it) },
-                subtitles = listOf(stringResource(R.string.settings_quality_high_sub), stringResource(R.string.settings_quality_normal_sub)),
-                selectedIndex = qualities.indexOf(if (metered) s.meteredQuality else s.quality),
-                onSelect = { i -> vm.change { if (metered) it.copy(meteredQuality = qualities[i]) else it.copy(quality = qualities[i]) }; com.app.shadetube.AppGraph.player.sourcesChanged() },
-                onDismiss = { dialog = null },
-            )
-        }
         "alt" -> SettingsChoiceDialog(
             title = stringResource(R.string.settings_fallback_source),
             options = altLabels,
@@ -166,7 +142,15 @@ internal fun SoundSection(vm: SettingsViewModel, contentPadding: PaddingValues) 
         stringResource(R.string.settings_loudness_normal),
         stringResource(R.string.settings_loudness_loud),
     )
-    SettingsScaffold(stringResource(R.string.settings_sound), contentPadding) {
+    SettingsScaffold("Audio & Quality", contentPadding) {
+        item(key = "streaming") {
+            SettingsGroupHeader("Streaming")
+            SettingsCard(padding = 0.dp) {
+                SettingsRow("Audio sources", icon = R.drawable.ic_link, subtitle = "Add-ons and fallback order",
+                    chevron = true, onClick = { nav.navigate(Screen.Settings(com.app.shadetube.ui.nav.SettingsSection.Addons)) })
+                NetworkChoices(s)
+            }
+        }
         item(key = "g_norm") { SettingsGroupHeader(stringResource(R.string.settings_normalize)) }
         item(key = "norm") {
             SettingsSwitchRow(

@@ -130,6 +130,7 @@ fun ShadeSwitch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifie
     val x = ShadeTheme.extras
     Switch(
         checked = checked, onCheckedChange = onCheckedChange, modifier = modifier, enabled = enabled,
+        thumbContent = if (checked) ({ ShadeIcon(R.drawable.ic_check, null, size = 16.dp, tint = accent.accent) }) else null,
         colors = SwitchDefaults.colors(
             checkedTrackColor = accent.accent, checkedThumbColor = accent.onAccent, checkedBorderColor = accent.accent,
             checkedIconColor = accent.accent,

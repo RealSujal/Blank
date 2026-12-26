@@ -187,7 +187,6 @@ fun HomeContent(ui: HomeUi, actions: HomeActions, contentPadding: PaddingValues)
     val listState = rememberLazyListState()
     ScrollToTopEffect(Tab.Home, listState)
     Box(Modifier.fillMaxSize().background(x.surface0)) {
-        AccentLightLeak(Modifier.fillMaxWidth().height(360.dp))
         val ptr = rememberPullToRefreshState()
         androidx.compose.runtime.CompositionLocalProvider(LocalHomeOpen provides actions.onOpen) {
         PullToRefreshBox(
@@ -212,7 +211,17 @@ fun HomeContent(ui: HomeUi, actions: HomeActions, contentPadding: PaddingValues)
                 contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 24.dp),
             ) {
                 item(key = "header", contentType = "header") {
-                    HomeHeader(ui.profileName, ui.avatarUrl, actions.onProfile, showAvatar = !LocalWindowLayout.current.useRail || LocalWindowLayout.current.compactHeight)
+                    HomeHeader(ui.profileName, ui.avatarUrl, actions.onProfile, ui.feed as? HomeFeed.Spotify, showAvatar = !LocalWindowLayout.current.useRail || LocalWindowLayout.current.compactHeight)
+                    if (!androidx.compose.ui.platform.LocalInspectionMode.current) ContinueCard()
+                }
+                val spotify = ui.feed as? HomeFeed.Spotify
+                val recent = spotify?.sections?.filterIsInstance<HomeSection.RecentlyPlayed>()?.firstOrNull()
+                if (recent != null && recent.cards.isNotEmpty()) {
+                    item(key = "recent", contentType = "recent") {
+                        RecentGrid(stringResource(R.string.home_recently_played), recent.cards, ui.nowPlaying, 8.dp) {
+                            actions.onSeeAll(HomeKeys.RECENT)
+                        }
+                    }
                 }
                 if (ui.mix.isNotEmpty()) item(key = "personal-mix") {
                     val title = stringResource(R.string.personal_mix)
@@ -220,10 +229,10 @@ fun HomeContent(ui: HomeUi, actions: HomeActions, contentPadding: PaddingValues)
                     LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         items(ui.mix.size) { i ->
                             val t = ui.mix[i]
-                            Column(Modifier.width(140.dp).clip(RoundedCornerShape(10.dp)).clickable {
+                            Column(Modifier.width(140.dp).clickable {
                                 actions.onMix(ui.mix, i, title)
                             }) {
-                                com.app.shadetube.ui.components.Artwork(t.album.images, 140.dp, shape = RoundedCornerShape(10.dp))
+                                com.app.shadetube.ui.components.Artwork(t.album.images, 140.dp, shape = RoundedCornerShape(2.dp))
                                 Text(t.name, Modifier.padding(top = 7.dp), color = x.text1,
                                     style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(t.artists.joinToString { it.name }, color = x.text2,
@@ -237,7 +246,7 @@ fun HomeContent(ui: HomeUi, actions: HomeActions, contentPadding: PaddingValues)
                     is HomeFeed.Error -> item(key = "error") {
                         ErrorState(onRetry = actions.onRetry, modifier = Modifier.padding(top = 48.dp))
                     }
-                    is HomeFeed.Spotify -> homeSections(feed.sections, ui, actions)
+                    is HomeFeed.Spotify -> homeSections(feed.sections.filterNot { it is HomeSection.RecentlyPlayed }, ui, actions)
                     is HomeFeed.Open -> {
                         homeSections(feed.sections, ui, actions)
                         if (ui.mix.isEmpty() && feed.sections.none { it !is HomeSection.SmartLists } && ui.smartLists.isEmpty()) {
@@ -258,43 +267,15 @@ fun HomeContent(ui: HomeUi, actions: HomeActions, contentPadding: PaddingValues)
     }
 }
 
-/** The accent's light leak at the top of Home (hi-fi: the playing song's color falling on the stage). */
 @Composable
-private fun AccentLightLeak(modifier: Modifier) {
-    val glow = ShadeTheme.accent.accent.copy(alpha = if (ShadeTheme.extras.isDark) 0.22f else 0.14f)
-    Box(
-        modifier.drawBehind {
-            drawRect(
-                Brush.radialGradient(
-                    listOf(glow, Color.Transparent),
-                    center = Offset(size.width * 0.2f, 0f),
-                    // Fades out inside the box (a radius past its height left a hard edge at the bottom).
-                    radius = minOf(size.width * 1.1f, size.height),
-                ),
-            )
-        },
-    )
-}
-
-@Composable
-private fun HomeHeader(name: String, avatarUrl: String, onProfile: () -> Unit, showAvatar: Boolean = true) {
+private fun HomeHeader(name: String, avatarUrl: String, onProfile: () -> Unit, feed: HomeFeed.Spotify?, showAvatar: Boolean = true) {
     val x = ShadeTheme.extras
     val locale = uiLocale()
     val day = remember(locale) {
         LocalDate.now().dayOfWeek.getDisplayName(TextStyle.FULL_STANDALONE, locale).replaceFirstChar { it.titlecase(locale) }
     }
     val g = remember { greeting(LocalTime.now().hour) }
-    val text = if (name.isNotEmpty()) {
-        stringResource(
-            when (g) {
-                Greeting.Morning -> R.string.home_greeting_morning
-                Greeting.Afternoon -> R.string.home_greeting_day
-                Greeting.Evening -> R.string.home_greeting_evening
-                Greeting.Night -> R.string.home_greeting_night
-            },
-            name.substringBefore(' '),
-        )
-    } else {
+    val text = run {
         stringResource(
             when (g) {
                 Greeting.Morning -> R.string.home_greeting_morning_plain
@@ -304,21 +285,55 @@ private fun HomeHeader(name: String, avatarUrl: String, onProfile: () -> Unit, s
             },
         )
     }
-    Row(
-        Modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 12.dp, top = 22.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(day, style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), color = x.text2, maxLines = 1)
-            Text(
-                text, style = MaterialTheme.typography.headlineLarge, color = x.text1, maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+    Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp)) {
+        Row(Modifier.fillMaxWidth().height(52.dp).clickable(onClick = onProfile), verticalAlignment = Alignment.CenterVertically) {
+            ShadeIcon(R.drawable.ic_album, null, tint = ShadeTheme.accent.accent, size = 19.dp)
+            Text("Blank", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleSmall, color = x.text1)
+            Spacer(Modifier.width(18.dp))
+            Text(if (name.isBlank()) "GUEST" else "SPOTIFY · ${name.uppercase(locale)}",
+                Modifier.weight(1f), style = com.app.shadetube.ui.theme.ShadeMono.overline,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, color = x.text3)
+            if (showAvatar) ProfileAvatar(avatarUrl, name, onClick = onProfile, size = 28.dp)
         }
-        if (showAvatar) {
-            Spacer(Modifier.width(8.dp))
-            ProfileAvatar(avatarUrl, name, onClick = onProfile)
+        val display = MaterialTheme.typography.displayMedium
+        Text("$text,", style = display, color = x.text1)
+        Text("what should we play?", style = display.copy(fontWeight = FontWeight.Normal,
+            fontSize = 31.sp, letterSpacing = (-1.6).sp), color = x.text1)
+        val date = LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("MMM d", locale))
+        Text("$day · $date".uppercase(locale), Modifier.padding(top = 18.dp),
+            style = com.app.shadetube.ui.theme.ShadeMono.overline, color = x.text3)
+        if (feed?.playlistCount != null && feed.albumCount != null) {
+            Text("SPOTIFY · ${feed.playlistCount} PLAYLISTS · ${feed.albumCount} ALBUMS",
+                Modifier.padding(top = 3.dp), style = com.app.shadetube.ui.theme.ShadeMono.overline, color = x.text3)
         }
+    }
+}
+
+@Composable
+private fun ContinueCard() {
+    val player = com.app.shadetube.AppGraph.player
+    val current by player.current.collectAsStateWithLifecycle()
+    val status by player.status.collectAsStateWithLifecycle()
+    val track = current ?: return
+    val active = status == com.app.shadetube.playback.Status.Playing
+    val x = ShadeTheme.extras
+    val accent = ShadeTheme.accent
+    val shape = RoundedCornerShape(3.dp)
+    Row(Modifier.padding(horizontal = 16.dp, vertical = 20.dp).fillMaxWidth()
+        .background(x.surface1, shape).border(1.dp, x.outlineVariant, shape).padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        com.app.shadetube.ui.components.Artwork(track.album.images, 86.dp)
+        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+            Text(if (active) "PLAYING" else "CONTINUE", style = com.app.shadetube.ui.theme.ShadeMono.overline, color = x.text2)
+            Text(track.name, Modifier.padding(vertical = 6.dp), style = MaterialTheme.typography.headlineSmall,
+                color = x.text1, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(track.artists.joinToString { it.name }, color = x.text2, style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        com.app.shadetube.ui.components.ShadeIconButton(if (active) R.drawable.ic_pause else R.drawable.ic_play,
+            stringResource(if (active) R.string.player_pause_cd else R.string.action_play), { player.togglePause() },
+            Modifier.background(accent.accent, androidx.compose.foundation.shape.CircleShape),
+            tint = accent.onAccent, size = 48.dp)
     }
 }
 
@@ -460,7 +475,7 @@ private fun RecentGrid(title: String, cards: List<Card>, now: NowPlayingState, t
         )
         val shown = cards.take(n)
         val px = with(LocalDensity.current) { 44.dp.roundToPx() }
-        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             shown.chunked(columns).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     row.forEach { c ->
@@ -491,8 +506,8 @@ private fun LikedRecentTile(title: String, onClick: () -> Unit, modifier: Modifi
     Row(
         modifier
             .heightIn(min = 56.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(x.surface2)
+            .clip(RoundedCornerShape(2.dp))
+            .border(1.dp, x.outlineVariant, RoundedCornerShape(2.dp))
             .clickable(role = Role.Button, onClick = onClick)
             .padding(6.dp),
         verticalAlignment = Alignment.CenterVertically,

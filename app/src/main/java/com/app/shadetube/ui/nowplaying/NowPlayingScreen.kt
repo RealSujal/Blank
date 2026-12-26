@@ -17,6 +17,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.draggable
@@ -286,7 +287,7 @@ fun NowPlayingScreen(panel: NowPlayingPanel, panelRequest: Int, onClose: () -> U
                 )))
             }
         } else Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-            listOf(com.app.shadetube.ui.theme.LocalArtworkColor.current.copy(alpha = .67f), Color(0xff121212)))))
+            listOf(com.app.shadetube.ui.theme.LocalArtworkColor.current.copy(alpha = .42f), Color(0xff0e0d0c)))))
 
         if (f > 0.02f) {
             FullPlayer(
@@ -358,7 +359,7 @@ fun NowPlayingScreen(panel: NowPlayingPanel, panelRequest: Int, onClose: () -> U
                         ShadeIconButton(R.drawable.ic_blank_queue, "Queue", { tab = 0; sheet.expand() }, tint = x.text1, size = 48.dp)
                     }
                     Text("Lyrics preview", Modifier.padding(horizontal = 16.dp).fillMaxWidth()
-                        .background(Color.White.copy(alpha = .14f), RoundedCornerShape(16.dp))
+                        .background(Color.White.copy(alpha = .07f), RoundedCornerShape(4.dp))
                         .clickable { tab = 1; sheet.expand() }.padding(14.dp), color = x.text1)
                 } else SegmentedPill(
                     options = listOf(
@@ -556,8 +557,8 @@ private fun FullPlayer(
             Box(
                 Modifier
                     .sizeIn(maxWidth = maxCover, maxHeight = maxCover)
-                    .aspectRatio(1f, matchHeightConstraintsFirst = true)
-                    ,
+                        .aspectRatio(1f, matchHeightConstraintsFirst = true)
+                        .shadow(18.dp, RoundedCornerShape(3.dp)),
             ) {
                 Artwork(
                     bigUrl,
@@ -567,7 +568,7 @@ private fun FullPlayer(
                         ItemKind.Episode -> ArtworkKind.Podcast
                         else -> ArtworkKind.Track
                     },
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(3.dp),
                     fullCover = true, onFailure = { onArtError() },
                 )
             }
@@ -580,7 +581,7 @@ private fun FullPlayer(
             Column(Modifier.weight(1f)) {
                 Text(t.name, Modifier.clickable(enabled = t.album.id.isNotBlank() && kind == ItemKind.Song) {
                     nav.navigate(Screen.Collection(com.app.shadetube.library.CollectionKind.Album, t.album.id))
-                }, style = ShadeTextStyles.nowPlayingTitle.copy(fontSize = 20.sp, lineHeight = 24.sp), color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }, style = ShadeTextStyles.nowPlayingTitle.copy(fontSize = 24.sp, lineHeight = 27.sp), color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val sub = if (station && liveTitle.isNotEmpty()) liveTitle else if (kind == ItemKind.Song) t.artistLine else NowPlayingTexts.artistAlbum(t)
                 if (sub.isNotEmpty()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {

@@ -232,9 +232,7 @@ fun AppRoot(onSpotifyLogin: () -> Unit) {
                             MiniPlayerBar(
                                 onOpen = { shell.openNowPlaying() },
                                 // Medium windows: the bar stays; the mini player does not stretch across the whole width.
-                                modifier = Modifier
-                                    .widthIn(max = 720.dp)
-                                    .padding(start = 8.dp, end = 8.dp, bottom = 4.dp),
+                                modifier = Modifier.widthIn(max = 720.dp),
                                 coverModifier = sharedCover(this@SharedTransitionLayout, this, reduce),
                             )
                         }
@@ -410,13 +408,32 @@ private fun TabRoot(tab: Tab, shell: ShellState, contentPadding: PaddingValues) 
 @Composable
 private fun NavBar(shell: ShellState) {
     val (badge, progress) = libraryBadge(shell)
-    ShadeNavigationBar(
-        selected = ShadeTab.entries[shell.currentTab.ordinal],
-        onSelect = { shell.onTabSelected(Tab.entries[it.ordinal]) },
-        modifier = debugLongPress(shell),
-        libraryBadge = badge,
-        libraryProgress = progress,
-    )
+    var more by remember { mutableStateOf(false) }
+    Box {
+        ShadeNavigationBar(
+            selected = ShadeTab.entries[shell.currentTab.ordinal],
+            onSelect = {
+                if (it == ShadeTab.Broadcast) more = true
+                else shell.onTabSelected(Tab.entries[it.ordinal])
+            },
+            modifier = debugLongPress(shell),
+            libraryBadge = badge,
+            libraryProgress = progress,
+        )
+        Box(Modifier.align(Alignment.TopEnd)) {
+            androidx.compose.material3.DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(R.string.nav_broadcast)) },
+                    onClick = { more = false; shell.onTabSelected(Tab.Broadcast) })
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(R.string.settings_title)) },
+                    onClick = { more = false; shell.navigate(Screen.Settings()) })
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { androidx.compose.material3.Text("Profile") },
+                    onClick = { more = false; shell.navigate(Screen.Profile) })
+            }
+        }
+    }
 }
 
 /** Debug builds: a long press on the nav bar / rail opens the backend debug screen. */

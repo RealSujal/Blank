@@ -188,10 +188,10 @@ fun LikedCover(size: Dp, modifier: Modifier = Modifier, shape: Shape = ShadeRadi
         modifier
             .size(size)
             .clip(shape)
-            .background(Brush.linearGradient(listOf(accent, x.surface3))),
+            .background(accent),
         contentAlignment = Alignment.Center,
     ) {
-        ShadeIcon(R.drawable.ic_heart_filled, null, tint = x.text1, size = (size * 0.36f).coerceIn(16.dp, 64.dp))
+        ShadeIcon(R.drawable.ic_heart_filled, null, tint = ShadeTheme.accent.onAccent, size = (size * 0.36f).coerceIn(16.dp, 64.dp))
     }
 }
 

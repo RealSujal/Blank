@@ -1,5 +1,6 @@
 package com.app.shadetube.ui.components
 
+import androidx.compose.ui.draw.rotate
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
@@ -68,10 +69,10 @@ enum class ShadeTab(
     @param:DrawableRes val icon: Int,
     @param:DrawableRes val selectedIcon: Int,
 ) {
-    Home(R.string.nav_home, R.drawable.ic_blank_home, R.drawable.ic_blank_home),
-    Search(R.string.nav_search, R.drawable.ic_blank_search, R.drawable.ic_blank_search),
-    Library(R.string.nav_library, R.drawable.ic_blank_library, R.drawable.ic_blank_library),
-    Broadcast(R.string.nav_broadcast, R.drawable.ic_blank_radio, R.drawable.ic_blank_radio),
+    Home(R.string.nav_home, R.drawable.ic_home, R.drawable.ic_home),
+    Search(R.string.nav_search, R.drawable.ic_search, R.drawable.ic_search),
+    Library(R.string.nav_library, R.drawable.ic_library, R.drawable.ic_library),
+    Broadcast(R.string.nav_broadcast, R.drawable.ic_more_vertical, R.drawable.ic_more_vertical),
 }
 
 /**
@@ -91,7 +92,11 @@ fun ShadeNavigationBar(
     val items = ShadeTab.entries.map { tab ->
         val lib = tab == ShadeTab.Library
         ShadeNavItem(
-            label = stringResource(tab.label), icon = tab.icon, selectedIcon = tab.selectedIcon,
+            label = when (tab) {
+                ShadeTab.Library -> "Your Library"
+                ShadeTab.Broadcast -> "More"
+                else -> stringResource(tab.label)
+            }, icon = tab.icon, selectedIcon = tab.selectedIcon,
             badge = lib && libraryBadge,
             progress = if (lib) libraryProgress else null,
             badgeDescription = when {
@@ -117,7 +122,7 @@ fun ShadeNavigationBar(
     modifier: Modifier = Modifier,
     containerColor: Color = ShadeTheme.extras.surface0,
 ) {
-    Box(modifier.fillMaxWidth().background(Color.Black.copy(alpha = .86f)).navigationBarsPadding()) {
+    Box(modifier.fillMaxWidth().background(containerColor).navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().height(62.dp).selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
             items.forEachIndexed { i, item ->
                 NavItem(item, i == selectedIndex, { onSelect(i) }, Modifier.weight(1f).fillMaxHeight())
@@ -156,12 +161,13 @@ private fun NavItem(item: ShadeNavItem, selected: Boolean, onClick: () -> Unit, 
         verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
     ) {
         Box(
-            Modifier.size(indicatorWidth, 32.dp).clip(PillShape).background(if (pressed) indicator else Color.Transparent),
+            Modifier.size(indicatorWidth.coerceAtMost(56.dp), 28.dp).clip(PillShape).background(indicator),
             contentAlignment = Alignment.Center,
         ) {
             ShadeIcon(
-                if (selected) item.selectedIcon else item.icon, item.label, size = 26.dp,
-                tint = if (selected) x.text1 else x.text2,
+                if (selected) item.selectedIcon else item.icon, item.label,
+                modifier = if (item.icon == R.drawable.ic_more_vertical) Modifier.rotate(90f) else Modifier, size = 21.dp,
+                tint = if (selected) accent.accent else x.text3,
             )
             if (item.progress != null) {
                 ProgressRing(item.progress, Modifier.size(30.dp), size = 30.dp, stroke = 2.dp)

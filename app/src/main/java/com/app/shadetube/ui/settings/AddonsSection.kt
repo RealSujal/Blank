@@ -37,7 +37,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 private val green: Color @androidx.compose.runtime.Composable get() = com.app.shadetube.ui.theme.ShadeTheme.accent.accent
-private val card get() = Color(0xFF1C1C1E)
+private val card get() = Color(0xFF121110)
 private val muted = Color(0xFFADADB4)
 private val tiers = listOf("auto", "lossless", "high")
 private val labels = listOf("Use network setting", "Lossless", "High")
@@ -137,9 +137,9 @@ internal fun AddonsSection(vm: SettingsViewModel, contentPadding: PaddingValues)
         }
     }
 
-    SettingsScaffold("Sources", contentPadding) {
+    SettingsScaffold("Add-ons", contentPadding) {
         item {
-            SettingsGroupHeader("Sources, tried in this order")
+            SettingsGroupHeader("Play order")
             if (message.isNotEmpty()) Text(message, Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
             Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(18.dp)).background(card)) {
                 sources.forEachIndexed { i, source ->
@@ -192,14 +192,14 @@ internal fun AddonsSection(vm: SettingsViewModel, contentPadding: PaddingValues)
                     }
                     Text("Always on", color = muted, fontSize = 13.sp)
                 }
-                HorizontalDivider(color = Color.White.copy(alpha = .1f))
-                Text("＋    Add an addon", Modifier.fillMaxWidth().clickable(enabled = !busy) { edit = -1 }.padding(20.dp),
-                    color = Color.White, fontSize = 17.sp)
             }
-            Text("JioSaavn and YouTube are built in. Your own addons run first, with Muzo at the top. Normal uses YouTube only.",
+            SettingsGroupHeader("Get add-ons")
+            SettingsCard(padding = 0.dp) {
+                SettingsRow("Add from a link", icon = R.drawable.ic_link, subtitle = "Paste a manifest URL",
+                    chevron = true, enabled = !busy, onClick = { edit = -1 })
+            }
+            Text("Enabled add-ons are tried first. Normal quality uses YouTube only.",
                 Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
-            SettingsGroupHeader("Audio quality")
-            NetworkChoices(settings)
         }
     }
     menu?.let { i ->
