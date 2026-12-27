@@ -9,6 +9,20 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AudioAddonTest {
+    @Test fun backgroundLookupPrefersStrictThenAacAndNeverUpgradesNormal() = runTest {
+        val sources = listOf(AudioSource("fixture", strictFlac = true), AudioSource(AudioAddon.JIO))
+        val seen = mutableListOf<String>()
+        val hit = AudioAddon.upgrade(sources, track, AudioQuality.Lossless, "normal") { p, tier ->
+            seen.add(p.secret + "/" + tier)
+            if (p.secret == AudioAddon.JIO) DirectStream("https://example.invalid/test") else null
+        }
+        assertEquals(listOf("fixture/lossless", "${AudioAddon.JIO}/high"), seen)
+        assertEquals(AudioAddon.JIO, hit?.provider?.secret)
+        assertNull(AudioAddon.upgrade(sources, track, AudioQuality.Normal, "normal") { _, _ -> error("unexpected request") })
+        assertFalse(AudioAddon.validHeader(ByteArray(42), "lossless"))
+        assertFalse(AudioAddon.validHeader("fLaC".toByteArray(), "lossless"))
+    }
+
     @Test fun strictManifestAndFallback() = runTest {
         val manifest = parseJsonOrNull("""{"settings":[{"key":"quality","options":[{"value":"strict"}]}]}""")!!
         assertTrue(AudioAddon.supportsStrictFlac(manifest))

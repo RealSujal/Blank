@@ -296,6 +296,70 @@ class PlayerTest {
     }
 
     @Test
+    fun staleUpgradeCannotRestartPausedPlayback() {
+        val song = T("yt-paused", 200_000)
+        player.playContext(listOf(song), 0, PlayContext("t", "T"))
+        run()
+        val provider = com.app.shadetube.core.AudioSource("fixture")
+        settings = settings.copy(audioSources = listOf(provider))
+        var lookedUp = false
+        player.findUpgrade = { _, _, _ ->
+            lookedUp = true
+            kotlinx.coroutines.delay(800)
+            AudioAddon.Hit(DirectStream("https://example.invalid/test"), provider, "lossless")
+        }
+        engine.play()
+        run()
+        advance(700)
+        assertTrue(lookedUp)
+        player.pause()
+        run()
+        advance(9000)
+        assertEquals(1, engine.opened.size)
+    }
+
+    @Test
+    fun upgradeWindowCancelsSlowLookup() {
+        player.playContext(listOf(T("yt-timeout", 200_000)), 0, PlayContext("t", "T"))
+        run()
+        settings = settings.copy(audioSources = listOf(com.app.shadetube.core.AudioSource("fixture")))
+        var cancelled = false
+        player.findUpgrade = { _, _, _ ->
+            try { kotlinx.coroutines.delay(20000) } finally { cancelled = true }
+            null
+        }
+        engine.play()
+        run()
+        advance(8600)
+        assertTrue(cancelled)
+        assertEquals(1, engine.opened.size)
+    }
+
+    @Test
+    fun delayedUpgradeUsesCurrentPositionAndKeepsPlayingHistory() {
+        val song = T("yt-upgrade", 200_000)
+        player.playContext(listOf(song), 0, PlayContext("t", "T"))
+        val provider = com.app.shadetube.core.AudioSource("fixture")
+        player.findUpgrade = { _, _, base ->
+            AudioAddon.Hit(DirectStream("https://example.invalid/$base"), provider,
+                if (base == "normal") "high" else "lossless")
+        }
+        run()
+        settings = settings.copy(audioSources = listOf(provider))
+        engine.play()
+        run()
+        engine.pos = 5_000
+        advance(700)
+        assertEquals(5000L, engine.lastStartMs)
+        assertEquals("high", engine.opened.last().requestedTier)
+        engine.pos = 8_000
+        advance(2500)
+        assertEquals(8000L, engine.lastStartMs)
+        assertEquals("lossless", engine.opened.last().requestedTier)
+        assertEquals(1, started.count { it == song.id })
+    }
+
+    @Test
     fun deniedWebmRefreshesAsAacWithoutResettingPosition() {
         player.qualityProvider = QualityProvider { com.app.shadetube.core.AudioQuality.Normal }
         resolver.mime = "audio/webm"

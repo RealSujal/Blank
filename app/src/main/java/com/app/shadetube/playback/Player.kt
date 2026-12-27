@@ -152,6 +152,16 @@ class Player(
     private var statusValue = Status.Idle
     private var tagCounter = 0L
     private var currentTag = 0L
+        set(value) {
+            upgradeJob?.cancel()
+            upgradeJob = null
+            automaticUpgrade = true
+            field = value
+        }
+    private var upgradeJob: Job? = null
+    private var automaticUpgrade = true
+    internal var findUpgrade: suspend (Track, AudioQuality, String) -> AudioAddon.Hit? =
+        { track, quality, base -> AudioAddon.upgrade(AudioAddon.sources(settings(), track), track, quality, base) }
     private var match: Match? = null
     private var stream: ResolvedStream? = null
 
@@ -215,6 +225,7 @@ class Player(
     }
 
     fun sourcesChanged() {
+        upgradeJob?.cancel()
         dropPrepared()
         preloadFailed = ""
     }
@@ -225,6 +236,56 @@ class Player(
         val resume = statusValue != Status.Paused
         dropPrepared()
         startResolve(q.pos, at, resume, false, quality, preferred)
+    }
+
+    private fun scheduleUpgrade(tag: Long) {
+        if (!automaticUpgrade || upgradeJob != null || currentLocal || live || direct) return
+        val track = q.current ?: return
+        val quality = qualityProvider.quality()
+        if (quality == AudioQuality.Normal) return
+        val sources = AudioAddon.sources(settings(), track)
+        if (sources.none { it.enabled }) return
+        upgradeJob = scope.launch {
+            kotlinx.coroutines.withTimeoutOrNull(8500L) {
+                var base = if (activeAddon == null || activeAddon?.requestedTier == "normal") "normal" else "high"
+                var expected = tag
+                fun eligible() = expected == currentTag && engine.currentTag == expected && q.current?.id == track.id &&
+                    statusValue == Status.Playing && qualityProvider.quality() == quality &&
+                    sources == AudioAddon.sources(settings(), track) && engine.inputFormat()?.lossless != true &&
+                    (durationMs() <= 0 || durationMs() - positionMs() > 10_000)
+                repeat(3) { round ->
+                    delay(if (round == 0) 650L else 2400L)
+                    if (!eligible()) return@withTimeoutOrNull
+                    if (activeAddon?.requestedTier == "lossless" && engine.inputFormat() == null) return@withTimeoutOrNull
+                    if (base == "high" && sources.none { it.enabled && it.secret != AudioAddon.JIO && it.tier != "high" })
+                        return@withTimeoutOrNull
+                    val hit = findUpgrade(track, quality, base) ?: return@repeat
+                    if (!eligible() || hit.audio.url == activeAddon?.url) return@repeat
+                    val at = positionMs()
+                    val upgraded = addonSource(hit, ++tagCounter, track)
+                    // This is the same queue entry. Keep history, lyrics and the live playhead.
+                    dropPrepared()
+                    val continuing = upgradeJob
+                    upgradeJob = null
+                    currentTag = upgraded.tag
+                    expected = upgraded.tag
+                    upgradeJob = continuing
+                    automaticUpgrade = false
+                    activeAddon = upgraded
+                    fallbackReason = ""
+                    match = null
+                    stream = null
+                    pendingSeekMs = at
+                    resolveAutoplay = true
+                    setStatus(Status.Buffering)
+                    engine.open(upgraded, at, true)
+                    watchAddon(upgraded.tag, at)
+                    notifyChanged()
+                    if (hit.tier == "lossless" || quality == AudioQuality.High) return@withTimeoutOrNull
+                    base = "high"
+                }
+            }
+        }
     }
     private var liveTitleValue = ""
 
@@ -972,6 +1033,7 @@ class Player(
         resolveJob?.cancel()
         val tag = ++tagCounter
         currentTag = tag
+        automaticUpgrade = requested == null && preferred == null && !bypassStreamCache && !retryAac
         setStatus(Status.Resolving)
         match = null
         pendingSeekMs = if (startMs > 0) startMs else -1
@@ -1063,7 +1125,11 @@ class Player(
             val sources = AudioAddon.sources(settings(), track)
             if ((!bypassStreamCache || tryJio) && sources.isNotEmpty()) {
                 var reason = "Source timed out"
-                val hit = AudioAddon.first(sources, track, quality,
+                val hit = if (automaticUpgrade && quality != AudioQuality.Normal) {
+                    kotlinx.coroutines.withTimeoutOrNull(1500L) {
+                        AudioAddon.first(sources, track, quality, report = { reason = it })
+                    }
+                } else AudioAddon.first(sources, track, quality,
                     if (tryJio) AudioAddon.JIO else preferred, report = { reason = it })
                 if (tag != currentTag) return@launch
                 if (hit == null && sources.any { it.enabled }) fallbackReason = reason
@@ -1219,6 +1285,7 @@ class Player(
             EngineState.Loading -> setStatus(Status.Buffering)
             EngineState.Playing -> {
                 setStatus(Status.Playing)
+                scheduleUpgrade(tag)
                 // Catalog items without a duration (manual / restored) learn it from the decoder.
                 q.learnDuration(engine.durationMs())
                 pendingSeekMs = -1
@@ -1268,6 +1335,7 @@ class Player(
             preloadFailed = ""
             clearLiveTitle()
             q.current?.let { trackChanged(it) }
+            scheduleUpgrade(next)
             notifyChanged()
             checkQueueLow()
             return

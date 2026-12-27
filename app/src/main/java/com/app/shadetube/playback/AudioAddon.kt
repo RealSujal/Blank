@@ -131,6 +131,58 @@ internal object AudioAddon {
 
     data class Hit(val audio: DirectStream, val provider: AudioSource, val tier: String)
 
+    // Only spend background time on a higher tier. Never trust a quality label alone.
+    suspend fun upgrade(sources: List<AudioSource>, track: Track, quality: AudioQuality, base: String,
+                        fetch: suspend (AudioSource, String) -> DirectStream? = { source, tier ->
+                            val mode = if (tier == "lossless" && source.strictFlac) "strict" else tier
+                            resolve(source.secret, track, mode)?.takeIf { probe(it.url, tier) }
+                        }): Hit? {
+        val tiers = buildList {
+            if (quality == AudioQuality.Lossless) add("lossless")
+            if (quality != AudioQuality.Normal && base == "normal") add("high")
+        }
+        for (tier in tiers) for (source in sources) {
+            if (!source.enabled || source.secret.isBlank()) continue
+            if (tier == "lossless" && (source.secret == JIO || source.tier == "high")) continue
+            if (tier == "high" && source.strictFlac && source.tier != "high") continue
+            val candidate = withTimeoutOrNull(3100L) { fetch(source, tier) } ?: continue
+            return Hit(candidate, source, tier)
+        }
+        return null
+    }
+
+    internal fun validHeader(bytes: ByteArray, tier: String): Boolean {
+        if (bytes.size < 42) return false
+        fun u(i: Int) = bytes[i].toInt() and 255
+        if (tier == "high") {
+            // ADTS or an ISO audio container. The decoder reports the actual codec.
+            return (u(0) == 255 && u(1) and 0xf6 == 0xf0) ||
+                (bytes.decodeToString(4, 8) == "ftyp" &&
+                    bytes.decodeToString(8, 12) in listOf("M4A ", "isom", "mp42", "mp41"))
+        }
+        val rate = (u(18) shl 12) or (u(19) shl 4) or (u(20) shr 4)
+        val channels = ((u(20) shr 1) and 7) + 1
+        return rate in 8000..384000 && StreamFacts.inspect("audio/flac", rate, channels, 0, bytes).badge != null
+    }
+
+    private suspend fun probe(value: String, tier: String): Boolean {
+        val url = publicHttps(value) ?: return false
+        return kotlinx.coroutines.suspendCancellableCoroutine { cont ->
+            val call = client.newCall(okhttp3.Request.Builder().url(url).header("Range", "bytes=0-41").build())
+            call.timeout().timeout(1400, TimeUnit.MILLISECONDS)
+            cont.invokeOnCancellation { call.cancel() }
+            call.enqueue(object : okhttp3.Callback {
+                override fun onFailure(call: okhttp3.Call, e: IOException) = cont.resumeWith(Result.success(false))
+                override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) {
+                    val ok = runCatching {
+                        response.use { it.code == 206 && validHeader(it.body.source().readByteArray(42L), tier) }
+                    }.getOrDefault(false)
+                    cont.resumeWith(Result.success(ok))
+                }
+            })
+        }
+    }
+
     suspend fun first(sources: List<AudioSource>, track: Track, quality: AudioQuality,
                       preferred: String? = null,
         report: (String) -> Unit = {},
