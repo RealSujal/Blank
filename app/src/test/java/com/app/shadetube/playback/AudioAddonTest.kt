@@ -9,6 +9,29 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AudioAddonTest {
+    @Test fun strictManifestAndFallback() = runTest {
+        val manifest = parseJsonOrNull("""{"settings":[{"key":"quality","options":[{"value":"strict"}]}]}""")!!
+        assertTrue(AudioAddon.supportsStrictFlac(manifest))
+        assertFalse(AudioAddon.supportsStrictFlac(jsonOf("name" to "Lossless FLAC")))
+        val source = AudioSource("fixture", strictFlac = true)
+        val settings = Settings.fromJson(Settings(audioSources = listOf(source)).toJson())
+        assertEquals(source, settings.audioSources.single())
+        val song = track.copy(id = "spotify:track:one")
+        val sources = AudioAddon.sources(settings, song)
+        val requests = mutableListOf<String>()
+        val result = AudioAddon.first(sources, song, AudioQuality.Lossless) { id, _, quality ->
+            requests.add("$id/$quality")
+            null
+        }
+        assertNull(result)
+        assertEquals(listOf("fixture/strict", "${AudioAddon.JIO}/high"), requests)
+        val hit = AudioAddon.first(sources, song, AudioQuality.Lossless) { id, _, quality ->
+            assertEquals("fixture/strict", "$id/$quality")
+            DirectStream("https://example.invalid/sample.flac")
+        }
+        assertEquals(source, hit?.provider)
+    }
+
     @Test fun onlyJioIsBundledBeforeYoutube() {
         val spotify = track.copy(id = "spotify:track:one")
         val sources = AudioAddon.sources(Settings(), spotify)

@@ -66,8 +66,13 @@ internal object AudioAddon {
         val name = manifest.str("name").trim().take(44)
         val version = manifest.str("version").take(16)
         if (name.contains('/') || version.contains('/') || name.contains("live_", true)) throw IOException()
-        AudioSource(AddonSecret.seal(url.toString()), name, version)
+        AudioSource(AddonSecret.seal(url.toString()), name, version, strictFlac = supportsStrictFlac(manifest))
     }
+
+    internal fun supportsStrictFlac(manifest: JsonElement): Boolean =
+        manifest["settings"].arr.any { setting ->
+            setting.str("key") == "quality" && setting["options"].arr.any { it.str("value") == "strict" }
+        }
 
     private suspend fun validate(url: HttpUrl): JsonElement {
         val manifest = read(url)
@@ -145,12 +150,17 @@ internal object AudioAddon {
                 if (source.secret in timedOut) continue
                 if (source.secret == JIO && tier != "high") continue
                 if (preferred == null && source.tier == "high" && tier == "lossless") continue
+                // A FLAC-only source can otherwise silently substitute a lossy mirror
+                // or consume the time reserved for the AAC fallback.
+                if (source.strictFlac && quality == AudioQuality.Lossless && tier != "lossless" &&
+                    (preferred != null || source.tier != "high")) continue
+                val requestTier = if (source.strictFlac && tier == "lossless") "strict" else tier
                 // Reserve time for the built-in AAC fallback if the preferred source stalls.
                 val budget = (3400L / active.size).coerceAtLeast(900L)
                 val stream = try {
                     val response = withTimeoutOrNull(budget) {
-                        Result.success(if (lookup != null) lookup(source.secret, track, tier)
-                            else resolveWithReason(source.secret, track, tier, matches, report))
+                        Result.success(if (lookup != null) lookup(source.secret, track, requestTier)
+                            else resolveWithReason(source.secret, track, requestTier, matches, report))
                     }
                     if (response == null) timedOut.add(source.secret)
                     response?.getOrNull()
