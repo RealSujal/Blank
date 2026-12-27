@@ -52,18 +52,44 @@ internal const val GITHUB_URL = "https://github.com/RealSujal/Blank"
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-internal fun UpdatePrompt(openAbout: () -> Unit) {
+internal fun UpdatePrompt() {
     val updater = AppGraph.updater
     val state by updater.state.collectAsStateWithLifecycle()
     var dismissed by remember { mutableStateOf(false) }
     val preferences by com.app.shadetube.core.SettingsStore.flow.collectAsStateWithLifecycle()
     val enabled = preferences.updateCheck
+    var started by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var permission by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    LifecycleResumeEffect(permission) {
+        if (permission && updater.canInstall()) {
+            permission = false
+            updater.downloadAndInstall()
+        }
+        onPauseOrDispose { }
+    }
     androidx.lifecycle.compose.LifecycleStartEffect(enabled) {
         dismissed = false
-        if (enabled) updater.check(manual = false)
+        if (enabled && !started) updater.check(manual = false)
         onStopOrDispose { }
     }
-    val available = state as? UpdateState.Available ?: return
+    val current = state
+    if (!started && current !is UpdateState.Available) return
+    val release = when (current) {
+        is UpdateState.Available -> current.release
+        is UpdateState.Downloading -> current.release
+        is UpdateState.Verifying -> current.release
+        is UpdateState.ReadyToInstall -> current.release
+        is UpdateState.Installing -> current.release
+        is UpdateState.NeedsUserAction -> current.release
+        is UpdateState.Error -> current.release
+        else -> null
+    } ?: return
+    val available = UpdateState.Available(release, com.app.shadetube.update.Releases.pickAsset(release))
+    fun close() {
+        dismissed = true
+        permission = false
+        started = false
+    }
     val apk = available.asset ?: return
     if (!enabled || dismissed || preferences.skippedVersion == available.version) return
     val context = LocalContext.current
@@ -76,17 +102,34 @@ internal fun UpdatePrompt(openAbout: () -> Unit) {
     }
     androidx.compose.material3.ModalBottomSheet(
         sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        onDismissRequest = { dismissed = true }
+        onDismissRequest = { close() }
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 com.app.shadetube.ui.components.CrescentMark(size = 44.dp)
                 Column(Modifier.padding(start = 14.dp)) {
-                    Text("Update available", style = MaterialTheme.typography.titleLarge)
+                    Text(when (current) {
+                        is UpdateState.Downloading -> "Downloading update"
+                        is UpdateState.Verifying -> "Verifying update"
+                        is UpdateState.Installing -> "Installing update"
+                        is UpdateState.NeedsUserAction, is UpdateState.ReadyToInstall -> "Ready to install"
+                        is UpdateState.Error -> "Update paused"
+                        else -> "Update available"
+                    }, style = MaterialTheme.typography.titleLarge)
                     val size = if (apk.size > 0) " · " + formatBytes(context, apk.size) else ""
                     Text("Blank ${available.version}$size", color = ShadeTheme.extras.text2)
                 }
+            }
+            when (current) {
+                is UpdateState.Downloading -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    LinearProgress(if (current.total > 0) current.fraction else null, height = 4.dp)
+                    val total = if (current.total > 0) " of " + formatBytes(context, current.total) else ""
+                    Text(formatBytes(context, current.done) + total, color = ShadeTheme.extras.text2)
+                }
+                is UpdateState.Verifying, is UpdateState.Installing -> LinearProgress(null, height = 4.dp)
+                is UpdateState.Error -> Text(updateErrorText(current.error, current.detail))
+                else -> Unit
             }
             Text("What's new in ${available.version}", style = MaterialTheme.typography.titleMedium)
             Text(notes.ifEmpty { "No release notes were provided." },
@@ -94,13 +137,27 @@ internal fun UpdatePrompt(openAbout: () -> Unit) {
                 color = ShadeTheme.extras.text2)
             ShadeTextButton("Full release notes", { openUrl(context, "$GITHUB_URL/releases/latest") })
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                ShadeTextButton("Later", { dismissed = true })
-                Spacer(Modifier.width(16.dp))
-                PrimaryButton("Update now", {
-                    dismissed = true
-                    openAbout()
-                    updater.downloadAndInstall()
-                })
+                if (current is UpdateState.Downloading) {
+                    ShadeTextButton("Cancel", { close(); updater.cancel() })
+                } else {
+                    ShadeTextButton("Later", { close() })
+                    Spacer(Modifier.width(16.dp))
+                    when {
+                        current is UpdateState.NeedsUserAction -> PrimaryButton("Install", {
+                            runCatching { context.startActivity(current.intent) }
+                        })
+                        current is UpdateState.Error && current.error == UpdateError.InstallPermission ->
+                            PrimaryButton("Allow installation", {
+                                permission = true
+                                runCatching { context.startActivity(updater.installPermissionIntent()) }
+                            })
+                        current is UpdateState.Available || current is UpdateState.Error ->
+                            PrimaryButton(stringResource(R.string.settings_update_install), {
+                                started = true
+                                updater.downloadAndInstall()
+                            })
+                    }
+                }
             }
         }
     }

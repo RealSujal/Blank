@@ -147,7 +147,7 @@
     <string name="settings_update_up_to_date">You\'re up to date (%1$s)</string>
     <string name="settings_update_no_releases">No release has been published yet.</string>
     <string name="settings_update_available">Blank %1$s is out</string>
-    <string name="settings_update_install">Download and install</string>
+    <string name="settings_update_install">Install</string>
     <string name="settings_update_skip">Skip this version</string>
     <string name="settings_update_open_release">Open on GitHub</string>
     <string name="settings_update_downloading">Downloading %1$s…</string>
