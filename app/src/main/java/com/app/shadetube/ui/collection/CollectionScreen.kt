@@ -1,5 +1,7 @@
 package com.app.shadetube.ui.collection
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Color
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -504,7 +506,21 @@ private fun Hero(ui: CollectionUi, header: CollectionHeader, a: CollectionAction
             if (ui.kind == CollectionKind.Liked) LikedCover(148.dp)
             else if (s.owned && header.label == HeaderLabel.SpotifyPlaylist && playlistKey(ui.id) != null) {
                 SpotifyCover(ui.id) { Artwork(header.images, 148.dp, kind = com.app.shadetube.ui.components.ArtworkKind.Playlist) }
-            } else Artwork(header.images, if (albumLabel != null) 236.dp else 148.dp, kind = if (albumLabel != null) com.app.shadetube.ui.components.ArtworkKind.Album else com.app.shadetube.ui.components.ArtworkKind.Playlist)
+            } else if (albumLabel != null) {
+                androidx.compose.foundation.layout.Box(Modifier.graphicsLayer {
+                    rotationY = -15f
+                    rotationX = 4f
+                    cameraDistance = 18f * density
+                    shadowElevation = 24.dp.toPx()
+                }) {
+                    Artwork(header.images, 236.dp, kind = com.app.shadetube.ui.components.ArtworkKind.Album)
+                    androidx.compose.foundation.layout.Box(Modifier.matchParentSize().background(
+                        androidx.compose.ui.graphics.Brush.horizontalGradient(
+                            0f to Color.Black.copy(.42f), .018f to Color.White.copy(.18f),
+                            .032f to Color.Black.copy(.22f), .05f to Color.Transparent,
+                            1f to Color.White.copy(.04f))))
+                }
+            } else Artwork(header.images, 148.dp, kind = com.app.shadetube.ui.components.ArtworkKind.Playlist)
         },
         title = header.title,
         overline = albumLabel?.let { l ->

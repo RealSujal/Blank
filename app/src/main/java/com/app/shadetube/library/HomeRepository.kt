@@ -282,9 +282,12 @@ class HomeRepository(
         val sections = ArrayList<HomeSection>()
         // --- Spotify's personalized shelves.
         if (haveShelves) {
-            for (shelf in shelves!!) {
-                if (duplicatesLibrarySection(shelf)) continue
-                sections.add(HomeSection.SpotifyShelf(shelf.title, shelf.label, shelf.items.mapNotNull { shelfCard(it) }))
+            // Home and See All both identify a shelf by title. Spotify can repeat a title.
+            val groups = shelves!!.filterNot { duplicatesLibrarySection(it) }.groupBy { it.title }
+            for ((title, group) in groups) {
+                val cards = group.asSequence().flatMap { it.items.asSequence() }
+                    .mapNotNull { shelfCard(it) }.distinctBy { it.destination }.toList()
+                sections.add(HomeSection.SpotifyShelf(title, group.first().label, cards))
             }
         }
         // Library still loading: the next snapshot rebuilds with it.

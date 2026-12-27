@@ -121,44 +121,50 @@ fun EqualizerScreen(contentPadding: PaddingValues) {
         },
     ) {
         item(key = "enable") {
-            SettingsSwitchRow(
-                stringResource(R.string.eq_title), s.eqEnabled, { v -> vm.change { it.copy(eqEnabled = v) } },
-                icon = R.drawable.ic_equalizer,
-                subtitle = if (s.eqEnabled) eqPresetName(s.eqPreset) else stringResource(R.string.settings_off),
-            )
+            SettingsCard(padding = 0.dp) {
+                SettingsSwitchRow(
+                    stringResource(R.string.eq_title), s.eqEnabled, { v -> vm.change { it.copy(eqEnabled = v) } },
+                    icon = R.drawable.ic_equalizer,
+                    subtitle = if (s.eqEnabled) eqPresetName(s.eqPreset) else stringResource(R.string.settings_off),
+                )
+            }
         }
         item(key = "g_presets") { SettingsGroupHeader(stringResource(R.string.eq_presets)) }
         item(key = "presets") {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 20.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (s.eqPreset == CUSTOM) item(key = CUSTOM) {
-                    ShadeFilterChip(stringResource(R.string.eq_preset_custom), selected = true, onClick = {})
-                }
-                items(EqMath.presets, key = { it.id }) { p ->
-                    ShadeFilterChip(
-                        eqPresetName(p.id), selected = s.eqPreset == p.id,
-                        onClick = { vm.change { it.copy(eqPreset = p.id, eqGains = p.gainsDb, eqEnabled = true) } },
-                    )
+            SettingsCard(padding = 0.dp) {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (s.eqPreset == CUSTOM) item(key = CUSTOM) {
+                        ShadeFilterChip(stringResource(R.string.eq_preset_custom), selected = true, onClick = {})
+                    }
+                    items(EqMath.presets, key = { it.id }) { p ->
+                        ShadeFilterChip(
+                            eqPresetName(p.id), selected = s.eqPreset == p.id,
+                            onClick = { vm.change { it.copy(eqPreset = p.id, eqGains = p.gainsDb, eqEnabled = true) } },
+                        )
+                    }
                 }
             }
         }
         item(key = "curve") {
-            Spacer(Modifier.height(24.dp))
-            Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp), verticalAlignment = Alignment.Top) {
-                EqCurve(
-                    gains = gains,
-                    enabled = s.eqEnabled,
-                    onBandChange = ::setBand,
-                    modifier = Modifier.weight(1f),
-                )
-                Spacer(Modifier.width(8.dp))
-                PreampSlider(
-                    valueDb = s.eqPreampDb,
-                    enabled = s.eqEnabled,
-                    onChange = { v -> vm.change { it.copy(eqPreampDb = ((v * 2).roundToInt() / 2f).coerceIn(-EQ_MAX_GAIN_DB, EQ_MAX_GAIN_DB)) } },
-                )
+            SettingsCard(padding = 0.dp) {
+                Spacer(Modifier.height(24.dp))
+                Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp), verticalAlignment = Alignment.Top) {
+                    EqCurve(
+                        gains = gains,
+                        enabled = s.eqEnabled,
+                        onBandChange = ::setBand,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    PreampSlider(
+                        valueDb = s.eqPreampDb,
+                        enabled = s.eqEnabled,
+                        onChange = { v -> vm.change { it.copy(eqPreampDb = ((v * 2).roundToInt() / 2f).coerceIn(-EQ_MAX_GAIN_DB, EQ_MAX_GAIN_DB)) } },
+                    )
+                }
             }
         }
         item(key = "note") {

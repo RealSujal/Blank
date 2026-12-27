@@ -16,8 +16,7 @@ import com.app.shadetube.R
 /*
  * Fonts (all SIL OFL 1.1, license text in res/raw/ofl.txt) are the variable TTFs, instanced at runtime with
  * FontVariation (API 26+, minSdk is 28):
- *   res/font/bricolage_grotesque.ttf  axes opsz 12..96, wght 200..800, wdth 75..100   (display / headlines)
- *   res/font/instrument_sans.ttf      axes wght 400..700, wdth 75..100                (body / labels)
+ *   res/font/bricolage_grotesque.ttf  axes opsz 12..96, wght 200..800, wdth 75..100 (headlines, body, labels)
  *   res/font/jetbrains_mono.ttf       axis wght 100..800                              (durations, bitrate, counters)
  * Bricolage's optical size follows the text size like the web design (font-optical-sizing: auto → opsz = px size).
  */
@@ -43,12 +42,6 @@ fun bricolage(opsz: Float): FontFamily = synchronized(bricolageCache) {
 
 /** Bricolage at a medium optical size, for ad-hoc display text outside the type scale. */
 val Bricolage: FontFamily get() = bricolage(28f)
-
-val InstrumentSans = FontFamily(
-    listOf(400, 500, 600, 700).map { w ->
-        Font(R.font.instrument_sans, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
-    },
-)
 
 val JetBrainsMono = FontFamily(
     listOf(400, 500, 600, 700).map { w ->

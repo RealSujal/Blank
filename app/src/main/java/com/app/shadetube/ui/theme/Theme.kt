@@ -180,7 +180,7 @@ fun ShadeTubeThemeOf(
         animationSpec = if (reduceMotion) snap() else tween(ShadeMotion.ACCENT_SHIFT, easing = FastOutSlowInEasing),
         label = "accent",
     )
-    val control = if (accentMode == AccentMode.Dynamic) Color(0xffff5050) else animated
+    val control = if (accentMode == AccentMode.Dynamic) clampAccent(animated, darkTheme, fallback) else animated
     val accent = remember(control, extras) { ShadeAccent.from(control, extras.surface1) }
     val scheme = remember(accent, extras) { colorScheme(accent, extras) }
 

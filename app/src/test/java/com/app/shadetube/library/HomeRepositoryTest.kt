@@ -67,6 +67,13 @@ class HomeRepositoryTest {
         assertEquals(HomeFeed.Loading, r.buildSpotify(LibrarySnapshot(loaded = false), null))
 
         val partial = r.buildSpotify(LibrarySnapshot(loaded = false), shelves) as HomeFeed.Spotify
+        val repeated = shelves.last().copy(title = "Made for you")
+        val extra = CardItem(CardItem.Kind.Playlist, "spotify:playlist:extra", "Extra")
+        val merged = r.buildSpotify(LibrarySnapshot(loaded = false),
+            listOf(repeated, repeated.copy(items = repeated.items + extra))) as HomeFeed.Spotify
+        val mergedShelf = merged.sections.single() as HomeSection.SpotifyShelf
+        assertEquals("Extra", mergedShelf.cards.last().title)
+        assertEquals(mergedShelf.cards.size, mergedShelf.cards.distinctBy { it.destination }.size)
         assertNull(partial.playlistCount)
         assertEquals(1, partial.sections.size) // the duplicate "Çalma listelerin" shelf is left out
 

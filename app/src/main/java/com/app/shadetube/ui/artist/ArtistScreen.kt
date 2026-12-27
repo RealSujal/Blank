@@ -1,5 +1,6 @@
 package com.app.shadetube.ui.artist
 
+import com.app.shadetube.ui.components.queueSwipe
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -255,6 +256,7 @@ fun ArtistContent(
                             val current = t.id.isNotEmpty() && t.id == now.trackId
                             TrackRow(
                                 title = t.name,
+                                modifier = Modifier.queueSwipe(t),
                                 subtitle = popularSubtitle(t),
                                 artworkUrl = null,
                                 isCurrent = current,
@@ -290,9 +292,32 @@ fun ArtistContent(
                         }
                         item(key = "releases-s") { CardStrip(releases[idx].cards, 132.dp, a.onOpen) }
                     }
+                    if (state.page.featured.isNotEmpty()) item(key = "featured") {
+                        SectionHeader("Featured playlists", Modifier.padding(top = 24.dp))
+                        CardStrip(com.app.shadetube.ui.search.playlistCards(state.page.featured), 132.dp, a.onOpen)
+                    }
                     if (similar != null) {
                         item(key = "similar-h") { SectionHeader(stringResource(R.string.artist_similar), Modifier.padding(top = 24.dp)) }
                         item(key = "similar-s") { CardStrip(similar.cards, 96.dp, a.onOpen) }
+                    }
+                    item(key = "about-artist") {
+                        val artist = state.page.artist
+                        SectionHeader("About ${artist.name}", Modifier.padding(top = 24.dp))
+                        val info = listOf(artist.type, artist.country, artist.beginYear, artist.disambiguation,
+                            artist.tags.joinToString(", "), state.page.biography,
+                            if (artist.listenCount > 0) "${artist.listenCount} " +
+                                if (artist.id.startsWith("spotify:")) "monthly listeners" else "listens" else ""
+                        ).filter { it.isNotBlank() }
+                        var expanded by rememberSaveable(artist.id) { mutableStateOf(false) }
+                        var truncated by androidx.compose.runtime.remember(artist.id) { mutableStateOf(false) }
+                        Text(info.joinToString("\n").ifEmpty { "Artist information unavailable" },
+                            Modifier.padding(horizontal = 20.dp, vertical = 8.dp), color = x.text2,
+                            maxLines = if (expanded) Int.MAX_VALUE else 4,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            onTextLayout = { if (!expanded) truncated = it.hasVisualOverflow })
+                        if (expanded || truncated) androidx.compose.material3.TextButton(
+                            onClick = { expanded = !expanded }, modifier = Modifier.padding(start = 8.dp)
+                        ) { Text(if (expanded) "Show less" else "See more") }
                     }
                 }
             }

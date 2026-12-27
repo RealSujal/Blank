@@ -20,9 +20,10 @@ data class AudioSource(
     val version: String = "",
     val enabled: Boolean = true,
     val tier: String = "auto",
+    val tidalRelay: Boolean = false,
 ) {
     val isMuzo: Boolean get() = name.equals("Muzo Data", true) || name.equals("Muzo", true)
-    fun json() = jsonOf("secret" to secret, "name" to name, "version" to version, "enabled" to enabled, "tier" to tier)
+    fun json() = jsonOf("secret" to secret, "name" to name, "version" to version, "enabled" to enabled, "tier" to tier, "tidalRelay" to tidalRelay)
 }
 
 /** Accent: from the album art, a fixed color, or Material You (Android 12+ wallpaper colors). */
@@ -44,7 +45,7 @@ data class Settings(
     val repeat: RepeatMode = RepeatMode.Off,
     val quality: AudioQuality = AudioQuality.Lossless,
     /** Android: quality used on a metered (mobile) connection. */
-    val meteredQuality: AudioQuality = AudioQuality.Normal,
+    val meteredQuality: AudioQuality = AudioQuality.Lossless,
     val normalizeVolume: Boolean = true,
     /** LUFS target of the normalisation: -19 quiet, -14 normal, -11 loud. */
     val loudnessTarget: Int = -14,
@@ -212,7 +213,7 @@ data class Settings(
                 altSourceInstance = j.str("altSourceInstance", d.altSourceInstance),
                 jioSaavn = j.bool("jioSaavn", true),
                 audioSources = j["audioSources"].arr.map {
-                    AudioSource(it.str("secret"), it.str("name"), it.str("version"), it.bool("enabled", true), it.str("tier", "auto"))
+                    AudioSource(it.str("secret"), it.str("name"), it.str("version"), it.bool("enabled", true), it.str("tier", "auto"), it.bool("tidalRelay", false))
                 }.filter { it.secret.isNotBlank() }.ifEmpty {
                     listOfNotNull(j.str("audioAddonSecret").takeIf { it.isNotBlank() }?.let { AudioSource(it) })
                 }.let { sources ->

@@ -4,7 +4,12 @@
 
 <h1 align="center">Blank</h1>
 
-<p align="center">An Android music player that brings your Spotify library, local music and audio sources into one queue.</p>
+<p align="center"><strong>Lightweight music streaming for Android.</strong><br>Bring your Spotify library, local files and streaming sources into one queue.</p>
+
+<p align="center">
+  <a href="https://github.com/RealSujal/Blank/releases"><img alt="Total release downloads" src="https://img.shields.io/github/downloads/RealSujal/Blank/total?label=total%20downloads&amp;color=d82626"></a>
+  <a href="https://github.com/RealSujal/Blank/releases/latest"><img alt="Latest release downloads" src="https://img.shields.io/github/downloads/RealSujal/Blank/latest/total?label=latest%20downloads&amp;color=d82626"></a>
+</p>
 
 <p align="center">
   <a href="https://github.com/RealSujal/Blank/releases">Releases</a> ·
@@ -34,7 +39,7 @@ Blank uses Spotify for catalog and library features. Audio from other providers 
 
 ## Audio sources
 
-A fresh install has two built-in online sources. No private addon or token ships with Blank.
+A fresh install has two built-in online sources. For lossless playback, you can configure a compatible HTTPS relay under **Settings → Add-ons → Tidal**. You supply the relay and authorized access. No private addon or token ships with Blank.
 
 | Source | When it's used |
 | --- | --- |
@@ -63,7 +68,7 @@ The debug build uses a separate application ID. For release signing, follow the 
 3. Create a [GitHub release](https://github.com/RealSujal/Blank/releases/new) targeting the tested commit. For version 0.1.1, use tag `v0.1.1` and attach `app/build/outputs/apk/release/app-release.apk` renamed to `Blank-0.1.1-android.apk`.
 4. Publish it as the latest stable release. Verify discovery on a phone running an older version under **Settings → About**.
 
-With automatic checks enabled, Blank checks for an update shortly after launch at most once a day. Users can also check manually. Android may ask for permission or installation confirmation. Pushing a commit alone does not distribute an APK.
+With automatic checks enabled, Blank checks for releases when you open the app. You can also check manually in About. Starting with 0.1.4, tap **Install** to follow download progress right in the changelog. Blank verifies the APK and opens Android’s installer. Allow installation from Blank if prompted and confirm the update. Keep the existing app installed to preserve your library and settings.
 
 ## Credits
 

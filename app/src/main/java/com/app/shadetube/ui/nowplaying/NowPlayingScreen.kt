@@ -17,6 +17,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.draggable
@@ -139,6 +140,7 @@ fun NowPlayingScreen(panel: NowPlayingPanel, panelRequest: Int, onClose: () -> U
                 val full = AppGraph.session.api.track(original.id)
                 if (full.id == original.id) details = original.copy(
                     album = original.album.copy(id = full.album.id.ifBlank { original.album.id },
+                        releaseDate = full.album.releaseDate.ifBlank { original.album.releaseDate },
                         images = (full.album.images + original.album.images).distinctBy { it.url }),
                     artists = full.artists.ifEmpty { original.artists })
             } catch (e: CancellationException) { throw e }
@@ -247,7 +249,6 @@ fun NowPlayingScreen(panel: NowPlayingPanel, panelRequest: Int, onClose: () -> U
             onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
         }
         val mode = remember(version) { prefs.getString("mode", "Normal") }
-        val clip = prefs.getString("clip:" + t.id, null)
         var showOutput by remember { mutableStateOf(false) }
         val route = rememberOutputLabel()
         if (showOutput) {
@@ -255,12 +256,8 @@ fun NowPlayingScreen(panel: NowPlayingPanel, panelRequest: Int, onClose: () -> U
             OutputPanel(route.first, t.name + " – " + t.artistLine, route.second, { showOutput = false }, { OutputSwitcher.open(context) })
         }
         var toolsRequest by remember { mutableIntStateOf(0) }
-        val immersive = (mode == "Expanded" || mode == "Animated" && clip != null) && kind == ItemKind.Song && bigUrl != null && maxWidth < maxHeight && maxHeight >= 620.dp
+        val immersive = mode == "Expanded" && kind == ItemKind.Song && bigUrl != null && maxWidth < maxHeight && maxHeight >= 620.dp
         if (immersive) {
-            val playback by player.status.collectAsStateWithLifecycle()
-            val zoom = androidx.compose.animation.core.animateFloatAsState(
-                if (!ShadeTheme.reduceMotion && playback == Status.Playing) 1.075f else 1f,
-                androidx.compose.animation.core.tween(1600), label = "cover")
             Box(Modifier.fillMaxSize().background(ShadeTheme.extras.surface0)) {
                 Artwork(bigUrl, coverModifier.fillMaxWidth().fillMaxHeight(.68f)
                     .draggable(rememberDraggableState { pull = (pull + it).coerceAtLeast(0f) },
@@ -271,14 +268,8 @@ fun NowPlayingScreen(panel: NowPlayingPanel, panelRequest: Int, onClose: () -> U
                             if (pull > with(density) { 96.dp.toPx() } || velocity > 1200f && pull > 20f) onClose()
                             else pull = 0f
                         }).graphicsLayer {
-                    scaleX = zoom.value
-                    scaleY = zoom.value
                     alpha = f
                 }, shape = RectangleShape, fullCover = true, onFailure = { bigUrl?.let { failed = failed + it } })
-                if (mode == "Animated" && clip != null && !ShadeTheme.reduceMotion &&
-                    playback == Status.Playing && f > .98f) androidx.compose.runtime.key(t.id, clip) {
-                    MotionCover(clip, Modifier.fillMaxWidth().fillMaxHeight(.68f))
-                }
                 val base = ShadeTheme.extras.surface0
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
                     0f to base.copy(alpha = .65f), .18f to Color.Transparent, .39f to Color.Transparent,
@@ -286,7 +277,7 @@ fun NowPlayingScreen(panel: NowPlayingPanel, panelRequest: Int, onClose: () -> U
                 )))
             }
         } else Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-            listOf(com.app.shadetube.ui.theme.LocalArtworkColor.current.copy(alpha = .67f), Color(0xff121212)))))
+            listOf(com.app.shadetube.ui.theme.LocalArtworkColor.current.copy(alpha = .42f), Color(0xff0e0d0c)))))
 
         if (f > 0.02f) {
             FullPlayer(
@@ -345,21 +336,15 @@ fun NowPlayingScreen(panel: NowPlayingPanel, panelRequest: Int, onClose: () -> U
             ) {
                 if (kind != ItemKind.Song || f < .96f) SheetDragHandle()
                 if (kind == ItemKind.Song && f > .96f) {
-                    val context = LocalContext.current
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        val green = Color(0xffff5050)
-                        ShadeIconButton(if (route.second) R.drawable.ic_headphones else R.drawable.ic_speaker,
-                            "Connect", { showOutput = true }, tint = green, size = 40.dp)
-                        Text(route.first, Modifier.weight(1f).clickable { showOutput = true }, color = green,
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                            horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically) {
+                            ShadeIconButton(R.drawable.ic_blank_lyrics, "Lyrics", { tab = 1; sheet.expand() }, tint = x.text2, size = 48.dp)
+                            ShadeIconButton(if (route.second) R.drawable.ic_headphones else R.drawable.ic_speaker,
+                                "Devices", { showOutput = true }, tint = x.text2, size = 48.dp)
+                            ShadeIconButton(R.drawable.ic_blank_queue, "Queue", { tab = 0; sheet.expand() }, tint = x.text2, size = 48.dp)
+                        }
+                        Text(route.first, Modifier.clickable { showOutput = true }, color = x.text2,
                             maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
-                        ShadeIconButton(R.drawable.ic_share, "Share", {
-                            TrackLinks.share(context, t, TrackLinks.url(t, player.source.value.match?.videoId))
-                        }, tint = x.text1, size = 48.dp)
-                        ShadeIconButton(R.drawable.ic_blank_queue, "Queue", { tab = 0; sheet.expand() }, tint = x.text1, size = 48.dp)
-                    }
-                    Text("Lyrics preview", Modifier.padding(horizontal = 16.dp).fillMaxWidth()
-                        .background(Color.White.copy(alpha = .14f), RoundedCornerShape(16.dp))
-                        .clickable { tab = 1; sheet.expand() }.padding(14.dp), color = x.text1)
                 } else SegmentedPill(
                     options = listOf(
                         stringResource(R.string.player_tab_queue),
@@ -556,8 +541,8 @@ private fun FullPlayer(
             Box(
                 Modifier
                     .sizeIn(maxWidth = maxCover, maxHeight = maxCover)
-                    .aspectRatio(1f, matchHeightConstraintsFirst = true)
-                    ,
+                    .aspectRatio(1f)
+                        .shadow(18.dp, RoundedCornerShape(3.dp)),
             ) {
                 Artwork(
                     bigUrl,
@@ -567,7 +552,7 @@ private fun FullPlayer(
                         ItemKind.Episode -> ArtworkKind.Podcast
                         else -> ArtworkKind.Track
                     },
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(3.dp),
                     fullCover = true, onFailure = { onArtError() },
                 )
             }
@@ -580,7 +565,7 @@ private fun FullPlayer(
             Column(Modifier.weight(1f)) {
                 Text(t.name, Modifier.clickable(enabled = t.album.id.isNotBlank() && kind == ItemKind.Song) {
                     nav.navigate(Screen.Collection(com.app.shadetube.library.CollectionKind.Album, t.album.id))
-                }, style = ShadeTextStyles.nowPlayingTitle.copy(fontSize = 20.sp, lineHeight = 24.sp), color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }, style = ShadeTextStyles.nowPlayingTitle.copy(fontSize = 24.sp, lineHeight = 27.sp), color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val sub = if (station && liveTitle.isNotEmpty()) liveTitle else if (kind == ItemKind.Song) t.artistLine else NowPlayingTexts.artistAlbum(t)
                 if (sub.isNotEmpty()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -602,7 +587,7 @@ private fun FullPlayer(
                 if (picker) com.app.shadetube.ui.sheets.SavedInSheet(t) { picker = false }
                 val toggle = { picker = true }
                 Box(Modifier.size(48.dp).clickable(onClick = toggle), contentAlignment = Alignment.Center) {
-                    val green = Color(0xffff5050)
+                    val green = com.app.shadetube.ui.theme.ShadeTheme.accent.accent
                     val circle = androidx.compose.foundation.shape.CircleShape
                     val disc = if (liked) Modifier.background(green, circle) else Modifier.border(2.dp, Color.White, circle)
                     Box(disc.size(28.dp), contentAlignment = Alignment.Center) {
@@ -623,7 +608,7 @@ private fun FullPlayer(
         }
         val transport: @Composable () -> Unit = { TransportRow(
             isPlaying = isPlaying,
-
+            loading = status == Status.Resolving || status == Status.Buffering,
             onPrev = player::previous,
             onPlayPause = player::togglePause,
             onNext = player::next,
@@ -759,9 +744,17 @@ private fun FullPlayer(
         }
     } else {
         Column(modifier) {
-            Spacer(Modifier.height(22.dp))
-            if (immersive) Spacer(Modifier.weight(1f)) else cover(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp))
-            if (openLyrics != null && !immersive && kind == ItemKind.Song) LyricPeek(t.id, openLyrics)
+            Spacer(Modifier.height(12.dp))
+            if (immersive) Spacer(Modifier.weight(1f)) else androidx.compose.foundation.layout.BoxWithConstraints(
+                Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp)
+            ) {
+                cover(Modifier.fillMaxSize())
+                if (openLyrics != null && kind == ItemKind.Song && maxHeight >= maxWidth + 52.dp) {
+                    Box(Modifier.align(Alignment.BottomCenter).height((maxHeight - maxWidth).coerceAtMost(74.dp))) {
+                        LyricPeek(t.id, openLyrics)
+                    }
+                }
+            }
             Spacer(Modifier.height(16.dp))
             controls()
         }
@@ -775,13 +768,21 @@ private fun FullPlayer(
 private fun SeekSection() {
     val player = AppGraph.player
     val pos by player.position.collectAsStateWithLifecycle()
-    SeekBar(
-        positionMs = pos.positionMs,
-        durationMs = pos.durationMs,
-        onSeek = player::seek,
-        bufferedMs = (pos.bufferedFraction * pos.durationMs).toLong(),
-        compact = true, modifier = Modifier.padding(horizontal = 24.dp),
-    )
+    val status by player.status.collectAsStateWithLifecycle()
+    Box(Modifier.fillMaxWidth()) {
+        SeekBar(
+            positionMs = pos.positionMs,
+            durationMs = pos.durationMs,
+            onSeek = player::seek,
+            bufferedMs = (pos.bufferedFraction * pos.durationMs).toLong(),
+            compact = true, modifier = Modifier.padding(horizontal = 24.dp),
+        )
+        if (status == Status.Resolving || status == Status.Buffering) {
+            androidx.compose.material3.LinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 10.dp).height(3.dp),
+                color = ShadeTheme.accent.accent, trackColor = Color.Transparent)
+        }
+    }
 }
 
 @Composable
@@ -793,13 +794,30 @@ private fun LyricPeek(id: String, open: () -> Unit) {
     val extra by AppGraph.sponsorBlock.extra.collectAsStateWithLifecycle()
     val smooth = rememberSmoothPositionMs()
     val index by remember(loaded, extra, offset) { androidx.compose.runtime.derivedStateOf {
-        if (loaded == null || !loaded.lyrics.synced) -1 else com.app.shadetube.lyrics.activeLine(
+        if (loaded == null || !loaded.lyrics.synced) -1 else com.app.shadetube.lyrics.previewLine(
             loaded.lyrics, com.app.shadetube.lyrics.LyricsTimeline.clockMs(smooth.value, extra, offset))
     } }
     val lines = loaded?.lyrics?.lines.orEmpty()
     val reduce = ShadeTheme.reduceMotion
-    Box(Modifier.fillMaxWidth().clickable(onClick = open).padding(horizontal = 24.dp).height(74.dp),
+    Box(Modifier.fillMaxWidth().clickable(onClick = open).height(74.dp),
         contentAlignment = Alignment.CenterStart) {
+        if (index < 0) {
+            if (loaded?.lyrics?.synced == true && lines.isNotEmpty()) {
+                val step by remember(loaded, extra, offset) { androidx.compose.runtime.derivedStateOf {
+                    com.app.shadetube.lyrics.waitingStep(loaded.lyrics,
+                        com.app.shadetube.lyrics.LyricsTimeline.clockMs(smooth.value, extra, offset))
+                } }
+                if (step < 0) return@Box
+                Row {
+                    repeat(3) { dot ->
+                        val alpha by androidx.compose.animation.core.animateFloatAsState(
+                            if (dot <= step) 1f else .35f, label = "Waiting for lyrics")
+                        Text("• ", color = Color.White.copy(alpha = alpha), style = MaterialTheme.typography.headlineMedium)
+                    }
+                }
+            }
+            return@Box
+        }
         androidx.compose.animation.AnimatedContent(targetState = index, label = "Synced lyrics",
             transitionSpec = {
                 val duration = if (reduce) 0 else 280
@@ -816,10 +834,6 @@ private fun LyricPeek(id: String, open: () -> Unit) {
                     else KaraokeLine(line, lineEndMs(lines, i), compact = true) {
                         com.app.shadetube.lyrics.LyricsTimeline.clockMs(smooth.value, extra, offset)
                     }
-                }
-                lines.getOrNull(i + 1)?.takeIf { loaded?.lyrics?.synced == true }?.let {
-                    Text(it.text, color = Color.White.copy(alpha = .48f), style = MaterialTheme.typography.bodySmall,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -895,7 +909,7 @@ private fun CompactHeader(t: Track, kind: ItemKind, onClick: () -> Unit, modifie
 @Composable
 internal fun rememberOutputLabel(): Pair<String, Boolean> {
     val context = LocalContext.current
-    val phone = stringResource(R.string.player_output_phone)
+    val phone = "Your Phone"
     val headphones = stringResource(R.string.player_output_headphones)
     var label by remember { mutableStateOf(OutputSwitcher.label(context, phone, headphones)) }
     DisposableEffect(context) {

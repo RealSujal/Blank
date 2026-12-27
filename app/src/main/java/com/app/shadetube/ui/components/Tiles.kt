@@ -60,7 +60,6 @@ fun CoverTile(
     Column(
         modifier
             .width(size)
-            .clip(RoundedCornerShape(8.dp))
             .combinedClickable(role = Role.Button, onLongClick = onLongClick, onClick = onClick),
         horizontalAlignment = if (center) Alignment.CenterHorizontally else Alignment.Start,
     ) {
@@ -97,8 +96,8 @@ fun RecentTile(
     Row(
         modifier
             .heightIn(min = 56.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(x.surface2)
+            .clip(RoundedCornerShape(2.dp))
+            .border(1.dp, x.outlineVariant, RoundedCornerShape(2.dp))
             .clickable(role = Role.Button, onClick = onClick)
             .padding(6.dp),
         verticalAlignment = Alignment.CenterVertically,

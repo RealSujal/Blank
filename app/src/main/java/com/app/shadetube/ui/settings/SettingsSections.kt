@@ -21,6 +21,7 @@ import com.app.shadetube.ui.components.ShadeDialog
 import com.app.shadetube.ui.components.ShadeTextButton
 import com.app.shadetube.ui.nav.LocalNavigator
 import com.app.shadetube.ui.nav.Screen
+import androidx.compose.ui.unit.dp
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -30,114 +31,112 @@ import kotlin.math.roundToInt
 internal fun qualityLabel(q: AudioQuality): String =
     if (q == AudioQuality.Lossless) "Lossless" else stringResource(if (q == AudioQuality.High) R.string.settings_quality_high else R.string.settings_quality_normal)
 
-private val ALT_SOURCES = listOf("off", "piped", "invidious")
 
 @Composable
 internal fun PlaybackSection(vm: SettingsViewModel, contentPadding: PaddingValues) {
     val s by vm.settings.collectAsStateWithLifecycle()
     var dialog by remember { mutableStateOf<String?>(null) }
-    val qualities = listOf(AudioQuality.Lossless, AudioQuality.High, AudioQuality.Normal)
-    val altLabels = listOf(
-        stringResource(R.string.settings_alt_off),
-        stringResource(R.string.settings_alt_piped),
-        stringResource(R.string.settings_alt_invidious),
-    )
     var crossfade by remember(s.crossfadeSec) { mutableFloatStateOf(s.crossfadeSec.toFloat()) }
+    val nav = LocalNavigator.current
+    var music by remember(s.musicSpeed) { mutableFloatStateOf(s.musicSpeed) }
+    var podcast by remember(s.podcastSpeed) { mutableFloatStateOf(s.podcastSpeed) }
+    val targetLabels = listOf(
+        stringResource(R.string.settings_loudness_quiet),
+        stringResource(R.string.settings_loudness_normal),
+        stringResource(R.string.settings_loudness_loud),
+    )
     SettingsScaffold(stringResource(R.string.settings_playback), contentPadding) {
-        item(key = "g_quality") { SettingsGroupHeader(stringResource(R.string.settings_audio_quality)) }
-        item(key = "quality") {
-            SettingsRow(
-                stringResource(R.string.settings_quality_wifi), icon = R.drawable.ic_wifi, value = qualityLabel(s.quality),
-                onClick = { dialog = "quality" },
-            )
+        item(key = "streaming") {
+            SettingsGroupHeader("Streaming")
+            SettingsCard(padding = 0.dp) {
+                SettingsRow("Audio sources", icon = R.drawable.ic_link, subtitle = "Add-ons and fallback order",
+                    chevron = true, onClick = { nav.navigate(Screen.Settings(com.app.shadetube.ui.nav.SettingsSection.Addons)) })
+                NetworkChoices(s)
+            }
         }
-        item(key = "metered") {
-            SettingsRow(
-                stringResource(R.string.settings_quality_metered), icon = R.drawable.ic_speed, value = qualityLabel(s.meteredQuality),
-                onClick = { dialog = "metered" },
-            )
+        item(key = "g_play") { SettingsGroupHeader("Playing") }
+        item(key = "playing") {
+            SettingsCard(padding = 0.dp) {
+                SettingsSwitchRow(
+                    stringResource(R.string.settings_preload_next), s.preloadNext, { v -> vm.change { it.copy(preloadNext = v) } },
+                    icon = R.drawable.ic_next, subtitle = stringResource(R.string.settings_preload_next_sub),
+                )
+                SettingsSwitchRow(
+                    stringResource(R.string.settings_skip_sponsor), s.sponsorBlockEnabled, { v -> vm.change { it.copy(sponsorBlockEnabled = v) } },
+                    icon = R.drawable.ic_swap_source, subtitle = stringResource(R.string.settings_skip_sponsor_sub),
+                )
+                SettingsSwitchRow(
+                    stringResource(R.string.settings_smart_shuffle), s.smartShuffle, { v -> vm.change { it.copy(smartShuffle = v) } },
+                    icon = R.drawable.ic_shuffle_smart, subtitle = stringResource(R.string.settings_smart_shuffle_sub),
+                )
+                SettingsSliderRow(
+                    title = stringResource(R.string.settings_crossfade),
+                    value = crossfade,
+                    valueLabel = if (crossfade.roundToInt() == 0) stringResource(R.string.settings_crossfade_off)
+                    else stringResource(R.string.settings_crossfade_value, crossfade.roundToInt()),
+                    onValueChange = { crossfade = it },
+                    onValueChangeFinished = { vm.change { it.copy(crossfadeSec = crossfade.roundToInt().coerceIn(0, 12)) } },
+                    valueRange = 0f..12f, steps = 11,
+                    subtitle = stringResource(R.string.settings_crossfade_sub),
+                )
+                SettingsSwitchRow(
+                    stringResource(R.string.settings_autoplay_similar), s.endlessPlayback, { v -> vm.change { it.copy(endlessPlayback = v) } },
+                    icon = R.drawable.ic_radio,
+                )
+            }
         }
-        item(key = "g_play") { SettingsGroupHeader(stringResource(R.string.settings_playback)) }
-        item(key = "preload") {
-            SettingsSwitchRow(
-                stringResource(R.string.settings_preload_next), s.preloadNext, { v -> vm.change { it.copy(preloadNext = v) } },
-                icon = R.drawable.ic_next, subtitle = stringResource(R.string.settings_preload_next_sub),
-            )
+        item(key = "g_norm") { SettingsGroupHeader(stringResource(R.string.settings_normalize)) }
+        item(key = "norm") {
+            SettingsCard(padding = 0.dp) {
+                SettingsSwitchRow(
+                    stringResource(R.string.settings_normalize), s.normalizeVolume, { v -> vm.change { it.copy(normalizeVolume = v) } },
+                    icon = R.drawable.ic_volume_mid, subtitle = stringResource(R.string.settings_normalize_sub),
+                )
+                SettingsDivider()
+                val i = LOUDNESS_TARGETS.indexOf(s.loudnessTarget)
+                SettingsRow(
+                    stringResource(R.string.settings_loudness_target), icon = R.drawable.ic_volume_high,
+                    value = if (i >= 0) targetLabels[i] else stringResource(R.string.settings_lufs, s.loudnessTarget),
+                    enabled = s.normalizeVolume, onClick = { dialog = "target" },
+                )
+            }
         }
-        item(key = "sponsor") {
-            SettingsSwitchRow(
-                stringResource(R.string.settings_skip_sponsor), s.sponsorBlockEnabled, { v -> vm.change { it.copy(sponsorBlockEnabled = v) } },
-                icon = R.drawable.ic_swap_source, subtitle = stringResource(R.string.settings_skip_sponsor_sub),
-            )
+        item(key = "g_speed") { SettingsGroupHeader(stringResource(R.string.settings_speed)) }
+        item(key = "music") {
+            SettingsCard(padding = 0.dp) {
+                SettingsSliderRow(
+                    title = stringResource(R.string.settings_speed_music), value = music, valueLabel = speedLabel(music),
+                    onValueChange = { music = (it * 4).roundToInt() / 4f },
+                    onValueChangeFinished = { vm.change { it.copy(musicSpeed = music.coerceIn(0.5f, 3f)) } },
+                    valueRange = 0.5f..3f, steps = 9,
+                )
+                SettingsDivider()
+                SettingsSliderRow(
+                    title = stringResource(R.string.settings_speed_podcast), value = podcast, valueLabel = speedLabel(podcast),
+                    onValueChange = { podcast = (it * 4).roundToInt() / 4f },
+                    onValueChangeFinished = { vm.change { it.copy(podcastSpeed = podcast.coerceIn(0.5f, 3f)) } },
+                    valueRange = 0.5f..3f, steps = 9,
+                )
+            }
         }
-        item(key = "smart") {
-            SettingsSwitchRow(
-                stringResource(R.string.settings_smart_shuffle), s.smartShuffle, { v -> vm.change { it.copy(smartShuffle = v) } },
-                icon = R.drawable.ic_shuffle_smart, subtitle = stringResource(R.string.settings_smart_shuffle_sub),
-            )
+        item(key = "g_eq") { SettingsGroupHeader(stringResource(R.string.settings_equalizer)) }
+        item(key = "eq") {
+            SettingsCard(padding = 0.dp) {
+                SettingsRow(
+                    stringResource(R.string.settings_equalizer), icon = R.drawable.ic_equalizer,
+                    value = if (s.eqEnabled) eqPresetName(s.eqPreset) else stringResource(R.string.settings_off),
+                    chevron = true, onClick = { nav.navigate(Screen.Equalizer) },
+                )
+            }
         }
-        item(key = "cross") {
-            SettingsSliderRow(
-                title = stringResource(R.string.settings_crossfade),
-                value = crossfade,
-                valueLabel = if (crossfade.roundToInt() == 0) stringResource(R.string.settings_crossfade_off)
-                else stringResource(R.string.settings_crossfade_value, crossfade.roundToInt()),
-                onValueChange = { crossfade = it },
-                onValueChangeFinished = { vm.change { it.copy(crossfadeSec = crossfade.roundToInt().coerceIn(0, 12)) } },
-                valueRange = 0f..12f, steps = 11,
-                subtitle = stringResource(R.string.settings_crossfade_sub),
-            )
-        }
-        item(key = "endless") {
-            SettingsSwitchRow(
-                stringResource(R.string.settings_autoplay_similar), s.endlessPlayback, { v -> vm.change { it.copy(endlessPlayback = v) } },
-                icon = R.drawable.ic_radio,
-            )
-        }
-        item(key = "g_alt") { SettingsGroupHeader(stringResource(R.string.settings_fallback_source)) }
-        item(key = "alt") {
-            val idx = ALT_SOURCES.indexOf(s.altSource).coerceAtLeast(0)
-            SettingsRow(
-                stringResource(R.string.settings_fallback_source), icon = R.drawable.ic_swap_source, value = altLabels[idx],
-                onClick = { dialog = "alt" },
-            )
-        }
-        item(key = "instance") {
-            SettingsRow(
-                stringResource(R.string.settings_alt_instance), icon = R.drawable.ic_link,
-                subtitle = s.altSourceInstance.ifEmpty { stringResource(R.string.settings_alt_instance_builtin) },
-                enabled = s.altSource != "off",
-                onClick = { dialog = "instance" },
-            )
-        }
-        item(key = "altnote") { SettingsNote(stringResource(R.string.settings_alt_note)) }
     }
-    when (dialog) {
-        "quality", "metered" -> {
-            val metered = dialog == "metered"
-            SettingsChoiceDialog(
-                title = stringResource(if (metered) R.string.settings_quality_metered else R.string.settings_quality_wifi),
-                options = qualities.map { qualityLabel(it) },
-                subtitles = listOf(stringResource(R.string.settings_quality_high_sub), stringResource(R.string.settings_quality_normal_sub)),
-                selectedIndex = qualities.indexOf(if (metered) s.meteredQuality else s.quality),
-                onSelect = { i -> vm.change { if (metered) it.copy(meteredQuality = qualities[i]) else it.copy(quality = qualities[i]) }; com.app.shadetube.AppGraph.player.sourcesChanged() },
-                onDismiss = { dialog = null },
-            )
-        }
-        "alt" -> SettingsChoiceDialog(
-            title = stringResource(R.string.settings_fallback_source),
-            options = altLabels,
-            selectedIndex = ALT_SOURCES.indexOf(s.altSource).coerceAtLeast(0),
-            onSelect = { i -> vm.change { it.copy(altSource = ALT_SOURCES[i]) } },
-            onDismiss = { dialog = null },
-            footer = stringResource(R.string.settings_alt_note),
-        )
-        "instance" -> SettingsTextDialog(
-            title = stringResource(R.string.settings_alt_instance),
-            initial = s.altSourceInstance,
-            body = stringResource(R.string.settings_alt_instance_body),
-            hint = "https://",
-            onConfirm = { v -> vm.change { it.copy(altSourceInstance = v) } },
+    if (dialog == "target") {
+        SettingsChoiceDialog(
+            title = stringResource(R.string.settings_loudness_target),
+            options = targetLabels,
+            subtitles = LOUDNESS_TARGETS.map { stringResource(R.string.settings_lufs, it) },
+            selectedIndex = LOUDNESS_TARGETS.indexOf(s.loudnessTarget),
+            onSelect = { i -> vm.change { it.copy(loudnessTarget = LOUDNESS_TARGETS[i]) } },
             onDismiss = { dialog = null },
         )
     }
@@ -152,86 +151,6 @@ internal fun speedLabel(v: Float): String {
     return "$s×"
 }
 
-@Composable
-internal fun SoundSection(vm: SettingsViewModel, contentPadding: PaddingValues) {
-    val nav = LocalNavigator.current
-    val s by vm.settings.collectAsStateWithLifecycle()
-    var dialog by remember { mutableStateOf(false) }
-    // Sliders keep a local value while dragging and write the store when released.
-    var crossfade by remember(s.crossfadeSec) { mutableFloatStateOf(s.crossfadeSec.toFloat()) }
-    var music by remember(s.musicSpeed) { mutableFloatStateOf(s.musicSpeed) }
-    var podcast by remember(s.podcastSpeed) { mutableFloatStateOf(s.podcastSpeed) }
-    val targetLabels = listOf(
-        stringResource(R.string.settings_loudness_quiet),
-        stringResource(R.string.settings_loudness_normal),
-        stringResource(R.string.settings_loudness_loud),
-    )
-    SettingsScaffold(stringResource(R.string.settings_sound), contentPadding) {
-        item(key = "g_norm") { SettingsGroupHeader(stringResource(R.string.settings_normalize)) }
-        item(key = "norm") {
-            SettingsSwitchRow(
-                stringResource(R.string.settings_normalize), s.normalizeVolume, { v -> vm.change { it.copy(normalizeVolume = v) } },
-                icon = R.drawable.ic_volume_mid, subtitle = stringResource(R.string.settings_normalize_sub),
-            )
-        }
-        item(key = "target") {
-            val i = LOUDNESS_TARGETS.indexOf(s.loudnessTarget)
-            SettingsRow(
-                stringResource(R.string.settings_loudness_target), icon = R.drawable.ic_volume_high,
-                value = if (i >= 0) targetLabels[i] else stringResource(R.string.settings_lufs, s.loudnessTarget),
-                enabled = s.normalizeVolume, onClick = { dialog = true },
-            )
-        }
-        item(key = "g_cross") { SettingsGroupHeader(stringResource(R.string.settings_transitions)) }
-        item(key = "cross") {
-            SettingsSliderRow(
-                title = stringResource(R.string.settings_crossfade),
-                value = crossfade,
-                valueLabel = if (crossfade.roundToInt() == 0) stringResource(R.string.settings_crossfade_off)
-                else stringResource(R.string.settings_crossfade_value, crossfade.roundToInt()),
-                onValueChange = { crossfade = it },
-                onValueChangeFinished = { vm.change { it.copy(crossfadeSec = crossfade.roundToInt().coerceIn(0, 12)) } },
-                valueRange = 0f..12f, steps = 11,
-                subtitle = stringResource(R.string.settings_crossfade_sub),
-            )
-        }
-        item(key = "g_speed") { SettingsGroupHeader(stringResource(R.string.settings_speed)) }
-        item(key = "music") {
-            SettingsSliderRow(
-                title = stringResource(R.string.settings_speed_music), value = music, valueLabel = speedLabel(music),
-                onValueChange = { music = (it * 4).roundToInt() / 4f },
-                onValueChangeFinished = { vm.change { it.copy(musicSpeed = music.coerceIn(0.5f, 3f)) } },
-                valueRange = 0.5f..3f, steps = 9,
-            )
-        }
-        item(key = "podcast") {
-            SettingsSliderRow(
-                title = stringResource(R.string.settings_speed_podcast), value = podcast, valueLabel = speedLabel(podcast),
-                onValueChange = { podcast = (it * 4).roundToInt() / 4f },
-                onValueChangeFinished = { vm.change { it.copy(podcastSpeed = podcast.coerceIn(0.5f, 3f)) } },
-                valueRange = 0.5f..3f, steps = 9,
-            )
-        }
-        item(key = "g_eq") { SettingsGroupHeader(stringResource(R.string.settings_equalizer)) }
-        item(key = "eq") {
-            SettingsRow(
-                stringResource(R.string.settings_equalizer), icon = R.drawable.ic_equalizer,
-                value = if (s.eqEnabled) eqPresetName(s.eqPreset) else stringResource(R.string.settings_off),
-                chevron = true, onClick = { nav.navigate(Screen.Equalizer) },
-            )
-        }
-    }
-    if (dialog) {
-        SettingsChoiceDialog(
-            title = stringResource(R.string.settings_loudness_target),
-            options = targetLabels,
-            subtitles = LOUDNESS_TARGETS.map { stringResource(R.string.settings_lufs, it) },
-            selectedIndex = LOUDNESS_TARGETS.indexOf(s.loudnessTarget),
-            onSelect = { i -> vm.change { it.copy(loudnessTarget = LOUDNESS_TARGETS[i]) } },
-            onDismiss = { dialog = false },
-        )
-    }
-}
 
 // --------------------------------------------------------------------------------------------------------- downloads
 
@@ -260,63 +179,63 @@ internal fun DownloadsSection(vm: SettingsViewModel, contentPadding: PaddingValu
     LaunchedEffect(Unit) { vm.refreshCaches() }
     SettingsScaffold(stringResource(R.string.settings_download), contentPadding) {
         item(key = "manage") {
-            SettingsRow(
-                stringResource(R.string.downloads_title), icon = R.drawable.ic_downloaded,
-                value = formatBytes(context, downloads.totalBytes), valueMono = true, chevron = true,
-                onClick = { nav.navigate(Screen.Downloads) },
-            )
+            SettingsCard(padding = 0.dp) {
+                SettingsRow(
+                    stringResource(R.string.downloads_title), icon = R.drawable.ic_downloaded,
+                    value = formatBytes(context, downloads.totalBytes), valueMono = true, chevron = true,
+                    onClick = { nav.navigate(Screen.Downloads) },
+                )
+            }
         }
         item(key = "g_net") { SettingsGroupHeader(stringResource(R.string.settings_download)) }
         item(key = "wifi") {
-            SettingsSwitchRow(
-                stringResource(R.string.settings_wifi_only), s.downloadWifiOnly, { v -> vm.change { it.copy(downloadWifiOnly = v) } },
-                icon = R.drawable.ic_wifi, subtitle = stringResource(R.string.settings_wifi_only_sub),
-            )
-        }
-        item(key = "lyrics") {
-            SettingsSwitchRow(
-                stringResource(R.string.settings_embed_lyrics), s.lyricsInDownloads, { v -> vm.change { it.copy(lyricsInDownloads = v) } },
-                icon = R.drawable.ic_lyrics, subtitle = stringResource(R.string.settings_embed_lyrics_sub),
-            )
-        }
-        item(key = "folder") {
-            SettingsRow(
-                stringResource(R.string.settings_download_folder), icon = R.drawable.ic_folder,
-                subtitle = caches.downloadsDir.ifEmpty { "…" },
-            )
-        }
-        item(key = "format") {
-            SettingsRow(
-                stringResource(R.string.settings_mp3_quality), icon = R.drawable.ic_music_note,
-                value = mp3KbpsLabel(s.downloadMp3Kbps), subtitle = stringResource(R.string.settings_mp3_quality_sub),
-                onClick = { formatDialog = true },
-            )
+            SettingsCard(padding = 0.dp) {
+                SettingsSwitchRow(
+                    stringResource(R.string.settings_wifi_only), s.downloadWifiOnly, { v -> vm.change { it.copy(downloadWifiOnly = v) } },
+                    icon = R.drawable.ic_wifi, subtitle = stringResource(R.string.settings_wifi_only_sub),
+                )
+                SettingsDivider()
+                SettingsSwitchRow(
+                    stringResource(R.string.settings_embed_lyrics), s.lyricsInDownloads, { v -> vm.change { it.copy(lyricsInDownloads = v) } },
+                    icon = R.drawable.ic_lyrics, subtitle = stringResource(R.string.settings_embed_lyrics_sub),
+                )
+                SettingsDivider()
+                SettingsRow(
+                    stringResource(R.string.settings_download_folder), icon = R.drawable.ic_folder,
+                    subtitle = caches.downloadsDir.ifEmpty { "…" },
+                )
+                SettingsDivider()
+                SettingsRow(
+                    stringResource(R.string.settings_mp3_quality), icon = R.drawable.ic_music_note,
+                    value = mp3KbpsLabel(s.downloadMp3Kbps), subtitle = stringResource(R.string.settings_mp3_quality_sub),
+                    onClick = { formatDialog = true },
+                )
+            }
         }
         item(key = "g_sync") { SettingsGroupHeader(stringResource(R.string.settings_sync)) }
         item(key = "paused") {
-            SettingsSwitchRow(
-                stringResource(R.string.settings_sync_paused), s.syncPaused, { v -> vm.change { it.copy(syncPaused = v) } },
-                icon = R.drawable.ic_pause, subtitle = stringResource(R.string.settings_sync_paused_sub),
-            )
-        }
-        item(key = "metered") {
-            SettingsSwitchRow(
-                stringResource(R.string.settings_sync_metered), s.syncOnMetered, { v -> vm.change { it.copy(syncOnMetered = v) } },
-                icon = R.drawable.ic_speed, subtitle = stringResource(R.string.settings_sync_metered_sub),
-                enabled = !s.downloadWifiOnly,
-            )
-        }
-        item(key = "dropped") {
-            SettingsSwitchRow(
-                stringResource(R.string.settings_sync_remove_dropped), s.syncRemoveDropped, { v -> vm.change { it.copy(syncRemoveDropped = v) } },
-                icon = R.drawable.ic_trash, subtitle = stringResource(R.string.settings_sync_remove_dropped_sub),
-            )
-        }
-        item(key = "cap") {
-            SettingsRow(
-                stringResource(R.string.settings_storage_limit), icon = R.drawable.ic_storage, value = capLabel(s.syncCapGb),
-                subtitle = stringResource(R.string.settings_storage_limit_sub), onClick = { capDialog = true },
-            )
+            SettingsCard(padding = 0.dp) {
+                SettingsSwitchRow(
+                    stringResource(R.string.settings_sync_paused), s.syncPaused, { v -> vm.change { it.copy(syncPaused = v) } },
+                    icon = R.drawable.ic_pause, subtitle = stringResource(R.string.settings_sync_paused_sub),
+                )
+                SettingsDivider()
+                SettingsSwitchRow(
+                    stringResource(R.string.settings_sync_metered), s.syncOnMetered, { v -> vm.change { it.copy(syncOnMetered = v) } },
+                    icon = R.drawable.ic_speed, subtitle = stringResource(R.string.settings_sync_metered_sub),
+                    enabled = !s.downloadWifiOnly,
+                )
+                SettingsDivider()
+                SettingsSwitchRow(
+                    stringResource(R.string.settings_sync_remove_dropped), s.syncRemoveDropped, { v -> vm.change { it.copy(syncRemoveDropped = v) } },
+                    icon = R.drawable.ic_trash, subtitle = stringResource(R.string.settings_sync_remove_dropped_sub),
+                )
+                SettingsDivider()
+                SettingsRow(
+                    stringResource(R.string.settings_storage_limit), icon = R.drawable.ic_storage, value = capLabel(s.syncCapGb),
+                    subtitle = stringResource(R.string.settings_storage_limit_sub), onClick = { capDialog = true },
+                )
+            }
         }
     }
     if (capDialog) {
@@ -348,20 +267,21 @@ internal fun LocalMusicSection(vm: SettingsViewModel, contentPadding: PaddingVal
     val local by vm.local.collectAsStateWithLifecycle()
     SettingsScaffold(stringResource(R.string.settings_local_music), contentPadding) {
         item(key = "open") {
-            SettingsRow(
-                stringResource(R.string.local_title), icon = R.drawable.ic_folder,
-                subtitle = pluralStringResource(R.plurals.settings_local_summary_songs, local.tracks.size, local.tracks.size) + " · " +
-                    pluralStringResource(R.plurals.settings_local_summary_folders, s.localFolders.size, s.localFolders.size),
-                chevron = true, onClick = { nav.navigate(Screen.LocalFiles) },
-            )
-        }
-        item(key = "scan") {
-            SettingsRow(
-                stringResource(R.string.settings_local_rescan), icon = R.drawable.ic_refresh,
-                subtitle = if (local.scanning) stringResource(R.string.local_scanning) else null,
-                enabled = !local.scanning && s.localFolders.isNotEmpty(),
-                onClick = vm::rescanLocal,
-            )
+            SettingsCard(padding = 0.dp) {
+                SettingsRow(
+                    stringResource(R.string.local_title), icon = R.drawable.ic_folder,
+                    subtitle = pluralStringResource(R.plurals.settings_local_summary_songs, local.tracks.size, local.tracks.size) + " · " +
+                        pluralStringResource(R.plurals.settings_local_summary_folders, s.localFolders.size, s.localFolders.size),
+                    chevron = true, onClick = { nav.navigate(Screen.LocalFiles) },
+                )
+                SettingsDivider()
+                SettingsRow(
+                    stringResource(R.string.settings_local_rescan), icon = R.drawable.ic_refresh,
+                    subtitle = if (local.scanning) stringResource(R.string.local_scanning) else null,
+                    enabled = !local.scanning && s.localFolders.isNotEmpty(),
+                    onClick = vm::rescanLocal,
+                )
+            }
         }
         item(key = "note") { SettingsNote(stringResource(R.string.settings_local_note)) }
     }
@@ -380,11 +300,13 @@ internal fun StorageSection(vm: SettingsViewModel, contentPadding: PaddingValues
     fun size(b: Long) = if (b < 0) "…" else formatBytes(context, b)
     SettingsScaffold(stringResource(R.string.settings_storage), contentPadding) {
         item(key = "downloads") {
-            SettingsRow(
-                stringResource(R.string.downloads_title), icon = R.drawable.ic_downloaded,
-                value = formatBytes(context, downloads.totalBytes), valueMono = true, chevron = true,
-                onClick = { nav.navigate(Screen.Downloads) },
-            )
+            SettingsCard(padding = 0.dp) {
+                SettingsRow(
+                    stringResource(R.string.downloads_title), icon = R.drawable.ic_downloaded,
+                    value = formatBytes(context, downloads.totalBytes), valueMono = true, chevron = true,
+                    onClick = { nav.navigate(Screen.Downloads) },
+                )
+            }
         }
         item(key = "g_cache") { SettingsGroupHeader(stringResource(R.string.settings_clear_cache)) }
         val rows = listOf(
@@ -395,17 +317,19 @@ internal fun StorageSection(vm: SettingsViewModel, contentPadding: PaddingValues
         )
         rows.forEach { (kind, label, bytes) ->
             item(key = kind.name) {
-                SettingsRow(
-                    stringResource(label),
-                    icon = when (kind) {
-                        CacheKind.Images -> R.drawable.ic_grid
-                        CacheKind.Matches -> R.drawable.ic_swap_source
-                        CacheKind.Lyrics -> R.drawable.ic_lyrics
-                        else -> R.drawable.ic_storage
-                    },
-                    subtitle = size(bytes),
-                    trailing = { ShadeTextButton(stringResource(R.string.settings_clear), { confirm = kind }, enabled = bytes > 0) },
-                )
+                SettingsCard(padding = 0.dp) {
+                    SettingsRow(
+                        stringResource(label),
+                        icon = when (kind) {
+                            CacheKind.Images -> R.drawable.ic_grid
+                            CacheKind.Matches -> R.drawable.ic_swap_source
+                            CacheKind.Lyrics -> R.drawable.ic_lyrics
+                            else -> R.drawable.ic_storage
+                        },
+                        subtitle = size(bytes),
+                        trailing = { ShadeTextButton(stringResource(R.string.settings_clear), { confirm = kind }, enabled = bytes > 0) },
+                    )
+                }
             }
         }
         item(key = "note") { SettingsNote(stringResource(R.string.settings_cache_note)) }

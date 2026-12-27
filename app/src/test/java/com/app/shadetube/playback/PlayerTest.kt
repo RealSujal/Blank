@@ -297,6 +297,7 @@ class PlayerTest {
 
     @Test
     fun deniedWebmRefreshesAsAacWithoutResettingPosition() {
+        player.qualityProvider = QualityProvider { com.app.shadetube.core.AudioQuality.Normal }
         resolver.mime = "audio/webm"
         player.playContext(listOf(T("yt1", 200_000)), 0, PlayContext("t", "T"))
         run()
@@ -315,6 +316,7 @@ class PlayerTest {
 
     @Test
     fun webmFallsBackToAac() {
+        player.qualityProvider = QualityProvider { com.app.shadetube.core.AudioQuality.Normal }
         resolver.mime = "audio/webm"
         player.playContext(listOf(T("yt1", 200_000)), 0, PlayContext("t", "T"))
         run()
@@ -322,6 +324,15 @@ class PlayerTest {
         engine.fail(EngineErrorKind.UnsupportedFormat)
         run()
         assertFalse(resolver.lastAllowWebm) // AAC for the rest of the session
+        assertEquals(Status.Playing, player.statusNow)
+    }
+
+    @Test
+    fun highSelectsAac() {
+        player.qualityProvider = QualityProvider { com.app.shadetube.core.AudioQuality.High }
+        player.playContext(listOf(T("yt1", 200_000)), 0, PlayContext("t", "T"))
+        run()
+        assertFalse(resolver.lastAllowWebm)
         assertEquals(Status.Playing, player.statusNow)
     }
 

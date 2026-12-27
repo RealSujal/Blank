@@ -608,3 +608,14 @@ class LyricsTest {
         assertFalse(service.writeLyricsSidecar(audio, Lrc.parse("plain"), t))
     }
 }
+
+class LyricsPreviewTest {
+    @org.junit.Test fun introBlankBreakLongHoldAndOutro() {
+        val lyrics = Lyrics(synced = true, lines = listOf(
+            LyricLine(1500, "one"), LyricLine(3000), LyricLine(4000, "two"), LyricLine(15000, "end")))
+        for ((time, expected) in listOf(0 to -1, 1500 to 0, 3000 to -1, 4000 to 2,
+            10000 to -1, 15000 to 3, 21000 to -1, 2000 to 0)) {
+            org.junit.Assert.assertEquals(expected, previewLine(lyrics, time))
+        }
+    }
+}

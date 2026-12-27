@@ -1057,15 +1057,14 @@ class Player(
 
         val quality = requested ?: qualityProvider.quality()
         // When a fresh WebM URL also failed, try the AAC representation for this song only.
-        val webm = allowWebm && !retryAac && quality != AudioQuality.Normal && !(bypassStreamCache && retries > 0)
+        val webm = allowWebm && !retryAac && quality == AudioQuality.Normal && !(bypassStreamCache && retries > 0)
         val low = quality == AudioQuality.Normal
         resolveJob = scope.launch {
             val sources = AudioAddon.sources(settings(), track)
-            if ((!bypassStreamCache || tryJio) && !low && sources.isNotEmpty()) {
+            if ((!bypassStreamCache || tryJio) && sources.isNotEmpty()) {
                 var reason = "Source timed out"
-                val hit = AudioAddon.first(sources, track, quality, if (tryJio) AudioAddon.JIO else preferred) { secret, song, tier ->
-                    AudioAddon.resolveWithReason(secret, song, tier) { reason = it }
-                }
+                val hit = AudioAddon.first(sources, track, quality,
+                    if (tryJio) AudioAddon.JIO else preferred, report = { reason = it })
                 if (tag != currentTag) return@launch
                 if (hit == null && sources.any { it.enabled }) fallbackReason = reason
                 if (hit != null && AudioAddon.sources(settings(), track) == sources) {
@@ -1163,7 +1162,7 @@ class Player(
         val tag = ++tagCounter
         prefetchTag = tag
         prefetchJob?.cancel()
-        val webm = allowWebm && quality != AudioQuality.Normal
+        val webm = allowWebm && quality == AudioQuality.Normal
         val low = quality == AudioQuality.Normal
         // Tied to the track it was issued for: any track change or slot move meanwhile rejects the result.
         val forTag = currentTag

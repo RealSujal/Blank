@@ -63,7 +63,7 @@ class AudioAddonTest {
     @Test fun migrationAndOrder() {
         val old = Settings.fromJson(jsonOf("audioAddonSecret" to "one"))
         assertEquals("one", old.audioSources.single().secret)
-        val list = listOf(AudioSource("two", enabled = false, tier = "high"), old.audioSources.single())
+        val list = listOf(AudioSource("two", enabled = false, tier = "high", tidalRelay = true), old.audioSources.single())
         val saved = old.copy(audioSources = list).toJson()
         assertEquals(list, Settings.fromJson(saved).audioSources)
         assertNull(saved["audioAddonSecret"])
@@ -80,7 +80,18 @@ class AudioAddonTest {
         assertEquals(listOf("slow", "fast"), tried)
         assertEquals("high", hit?.audio?.url)
         assertTrue(testScheduler.currentTime < 3600)
-        assertNull(AudioAddon.first(list, track, AudioQuality.Normal) { _, _, _ -> error("network") })
+        val normal = AudioAddon.first(list, track, AudioQuality.Normal) { _, _, tier -> DirectStream(tier) }
+        assertEquals("normal", normal?.audio?.url)
+    }
+
+    @Test fun triesEverySourceBeforeDroppingQuality() = runTest {
+        val tried = mutableListOf<String>()
+        val sources = listOf(AudioSource("a"), AudioSource("b"))
+        AudioAddon.first(sources, track, AudioQuality.Lossless) { id, _, tier ->
+            tried.add("$id/$tier")
+            null
+        }
+        assertEquals(listOf("a/lossless", "b/lossless", "a/high", "b/high", "a/normal", "b/normal"), tried)
     }
 
     @Test fun manualSelectionAndOverallDeadline() = runTest {

@@ -1,5 +1,7 @@
 package com.app.shadetube.ui.settings
 
+import androidx.compose.ui.unit.dp
+
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -84,11 +86,13 @@ fun BlocklistScreen(contentPadding: PaddingValues) {
                     item(key = "g_tracks") { SettingsGroupHeader(stringResource(R.string.settings_blocked_songs, state.tracks.size)) }
                     state.tracks.forEach { e ->
                         item(key = "t:${e.id}:${e.name}:${e.addedAt}") {
-                            SettingsRow(
-                                e.name.ifEmpty { e.id }, Modifier.animateItem(), icon = R.drawable.ic_music_note,
-                                subtitle = e.artists.ifEmpty { e.artist0 },
-                                trailing = { ShadeIconButton(R.drawable.ic_close, unblockCd, { removed(e, false) }, tint = x.text2) },
-                            )
+                            SettingsCard(padding = 0.dp) {
+                                SettingsRow(
+                                    e.name.ifEmpty { e.id }, Modifier.animateItem(), icon = R.drawable.ic_music_note,
+                                    subtitle = e.artists.ifEmpty { e.artist0 },
+                                    trailing = { ShadeIconButton(R.drawable.ic_close, unblockCd, { removed(e, false) }, tint = x.text2) },
+                                )
+                            }
                         }
                     }
                 }
@@ -96,10 +100,12 @@ fun BlocklistScreen(contentPadding: PaddingValues) {
                     item(key = "g_artists") { SettingsGroupHeader(stringResource(R.string.settings_blocked_artists, state.artists.size)) }
                     state.artists.forEach { e ->
                         item(key = "a:${e.id}:${e.name}:${e.addedAt}") {
-                            SettingsRow(
-                                e.name.ifEmpty { e.id }, Modifier.animateItem(), icon = R.drawable.ic_artist,
-                                trailing = { ShadeIconButton(R.drawable.ic_close, unblockCd, { removed(e, true) }, tint = x.text2) },
-                            )
+                            SettingsCard(padding = 0.dp) {
+                                SettingsRow(
+                                    e.name.ifEmpty { e.id }, Modifier.animateItem(), icon = R.drawable.ic_artist,
+                                    trailing = { ShadeIconButton(R.drawable.ic_close, unblockCd, { removed(e, true) }, tint = x.text2) },
+                                )
+                            }
                         }
                     }
                 }

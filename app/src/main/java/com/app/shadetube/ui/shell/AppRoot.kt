@@ -1,5 +1,6 @@
 package com.app.shadetube.ui.shell
 
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.foundation.layout.add
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -134,6 +135,7 @@ fun AppRoot(onSpotifyLogin: () -> Unit) {
     LaunchedEffect(entry) { Routes.tabOf(entry?.destination?.route)?.let { shell.currentTab = it } }
 
     ShellEffects(shell)
+    com.app.shadetube.ui.settings.UpdatePrompt()
 
     val current by AppGraph.player.current.collectAsStateWithLifecycle()
     val hasTrack = current != null
@@ -232,9 +234,7 @@ fun AppRoot(onSpotifyLogin: () -> Unit) {
                             MiniPlayerBar(
                                 onOpen = { shell.openNowPlaying() },
                                 // Medium windows: the bar stays; the mini player does not stretch across the whole width.
-                                modifier = Modifier
-                                    .widthIn(max = 720.dp)
-                                    .padding(start = 8.dp, end = 8.dp, bottom = 4.dp),
+                                modifier = Modifier.widthIn(max = 720.dp),
                                 coverModifier = sharedCover(this@SharedTransitionLayout, this, reduce),
                             )
                         }
@@ -271,7 +271,18 @@ fun AppRoot(onSpotifyLogin: () -> Unit) {
                     BackHandler { shell.debug = false }
                     DebugScreen(onSpotifyLogin = onSpotifyLogin)
                 }
-
+            val grain = remember {
+                val random = kotlin.random.Random(42)
+                val tile = android.graphics.Bitmap.createBitmap(IntArray(96 * 96) {
+                    android.graphics.Color.argb(random.nextInt(8), 255, 255, 255)
+                }, 96, 96, android.graphics.Bitmap.Config.ARGB_8888)
+                android.graphics.Paint().apply {
+                    shader = android.graphics.BitmapShader(tile, android.graphics.Shader.TileMode.REPEAT, android.graphics.Shader.TileMode.REPEAT)
+                }
+            }
+            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                drawContext.canvas.nativeCanvas.drawRect(0f, 0f, size.width, size.height, grain)
+            }
                 val snackBottom = when {
                     shell.nowPlayingOpen -> navInset + 72.dp
                     rail -> navInset + 16.dp
@@ -331,7 +342,6 @@ private fun ShellEffects(shell: ShellState) {
                 AppGraph.player.playContext(p.tracks, 0, PlayContext("files", res.getString(R.string.shell_open_files_context)))
                 AppGraph.consumePendingOpen()
                 if (p.skipped > 0) shell.message(res.getQuantityString(R.plurals.shell_open_skipped, p.skipped, p.skipped))
-                shell.openNowPlaying()
             }
             is PendingOpen.Failed -> {
                 if (importPushed && Routes.isImport(shell.nav.currentBackStackEntry?.arguments?.getString(Routes.ARG))) shell.nav.popBackStack()
@@ -410,13 +420,16 @@ private fun TabRoot(tab: Tab, shell: ShellState, contentPadding: PaddingValues) 
 @Composable
 private fun NavBar(shell: ShellState) {
     val (badge, progress) = libraryBadge(shell)
-    ShadeNavigationBar(
-        selected = ShadeTab.entries[shell.currentTab.ordinal],
-        onSelect = { shell.onTabSelected(Tab.entries[it.ordinal]) },
-        modifier = debugLongPress(shell),
-        libraryBadge = badge,
-        libraryProgress = progress,
-    )
+        ShadeNavigationBar(
+            selected = if (shell.nav.currentBackStackEntryAsState().value?.arguments?.getString(Routes.ARG) == "Profile") ShadeTab.Broadcast else ShadeTab.entries[shell.currentTab.ordinal],
+            onSelect = {
+                if (it == ShadeTab.Broadcast) shell.navigate(Screen.Profile)
+                else shell.onTabSelected(Tab.entries[it.ordinal])
+            },
+            modifier = debugLongPress(shell),
+            libraryBadge = badge,
+            libraryProgress = progress,
+        )
 }
 
 /** Debug builds: a long press on the nav bar / rail opens the backend debug screen. */
@@ -457,7 +470,7 @@ private fun NavRail(shell: ShellState, compact: Boolean, footer: @Composable () 
     val loggedIn = session == SessionState.LoggedIn
     ShadeNavigationRail(
         selected = ShadeTab.entries[shell.currentTab.ordinal],
-        onSelect = { shell.onTabSelected(Tab.entries[it.ordinal]) },
+        onSelect = { if (it == ShadeTab.Broadcast) shell.navigate(Screen.Profile) else shell.onTabSelected(Tab.entries[it.ordinal]) },
         modifier = debugLongPress(shell),
         libraryBadge = badge,
         libraryProgress = progress,

@@ -1,5 +1,6 @@
 package com.app.shadetube.ui.components
 
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -96,10 +97,8 @@ fun MiniPlayer(
     val accent = ShadeTheme.accent
     val x = ShadeTheme.extras
     val reduce = ShadeTheme.reduceMotion
-    val output = com.app.shadetube.ui.nowplaying.rememberOutputLabel()
-    val green = androidx.compose.ui.graphics.Color(0xffff5050)
-    val shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
-    val blurred = false // Keep the floating player off the GPU blur path during scrolling.
+    val green = com.app.shadetube.ui.theme.ShadeTheme.accent.accent
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(2.dp)
     val scope = rememberCoroutineScope()
     val offset = remember { Animatable(0f) }
     val verticalDrag = remember { mutableFloatStateOf(0f) }
@@ -113,11 +112,10 @@ fun MiniPlayer(
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
-            .height(54.dp)
-
+            .height(62.dp)
             .clip(shape)
-            .then(if (blurred) Modifier else Modifier.background(androidx.compose.ui.graphics.lerp(x.miniPlayerSurface, com.app.shadetube.ui.theme.LocalArtworkColor.current, .22f)))
-            .border(1.dp, x.text1.copy(alpha = .16f), shape)
+            .background(x.surface0)
+            .border(1.dp, x.outlineVariant, shape)
             .semantics {
                 customActions = buildList {
                     onSkipNext?.let { add(CustomAccessibilityAction(nextCd) { it(); true }) }
@@ -136,7 +134,6 @@ fun MiniPlayer(
                 },
             ),
     ) {
-        if (blurred) MiniPlayerBackdrop(artworkUrl)
         val width = constraints.maxWidth.toFloat()
         val canSwipe = onSkipNext != null || onSkipPrevious != null
         Row(
@@ -180,7 +177,7 @@ fun MiniPlayer(
                     .graphicsLayer { alpha = 1f - (abs(offset.value) / width).coerceIn(0f, 1f) * 0.8f },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Artwork(artworkUrl, coverModifier, kind = artworkKind, size = 36.dp, shape = androidx.compose.foundation.shape.RoundedCornerShape(9.dp))
+                Artwork(artworkUrl, coverModifier, kind = artworkKind, size = 44.dp, shape = androidx.compose.foundation.shape.RoundedCornerShape(2.dp))
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -189,12 +186,12 @@ fun MiniPlayer(
                             Spacer(Modifier.width(4.dp))
                         }
                         Text(
-                            if (output.second) "$title · $artist" else title, style = MaterialTheme.typography.titleSmall.copy(lineHeight = 18.sp), color = x.text1,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            title, modifier = Modifier.weight(1f).then(if (reduce) Modifier else Modifier.basicMarquee(iterations = Int.MAX_VALUE)), style = MaterialTheme.typography.titleSmall.copy(lineHeight = 18.sp), color = x.text1,
+                            maxLines = 1, overflow = TextOverflow.Clip,
                         )
                     }
                     Text(
-                        if (output.second) output.first else artist, style = MaterialTheme.typography.bodySmall, color = if (output.second) green else x.text2,
+                        artist, style = MaterialTheme.typography.bodySmall, color = x.text2,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -207,14 +204,21 @@ fun MiniPlayer(
                 Spacer(Modifier.width(8.dp))
 
             }
-            if (output.second) ShadeIcon(R.drawable.ic_headphones, output.first, tint = green, size = 24.dp)
-            PlayPauseButton(isPlaying, onPlayPause, size = 48, iconSize = 26)
+            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(42.dp).border(1.dp, x.text1, androidx.compose.foundation.shape.CircleShape))
+                PlayPauseButton(isPlaying, onPlayPause, size = 48, iconSize = 22)
+            if (isBuffering) androidx.compose.material3.CircularProgressIndicator(
+                Modifier.size(44.dp), color = ShadeTheme.accent.accent, strokeWidth = 2.dp)
+            }
             if (onSkipNext != null) ShadeIconButton(R.drawable.ic_next, nextCd, onSkipNext, size = 48.dp)
         }
         if (!isLive || isBuffering) {
-            LinearProgress(
+            if (isBuffering) androidx.compose.material3.LinearProgressIndicator(
+                modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().height(2.dp),
+                color = ShadeTheme.accent.accent, trackColor = androidx.compose.ui.graphics.Color.Transparent)
+            else LinearProgress(
                 progress = progress,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 32.dp),
+                modifier = Modifier.align(Alignment.TopCenter),
                 height = 2.dp,
             )
         }

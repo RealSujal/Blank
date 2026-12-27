@@ -141,6 +141,10 @@ fun ProfileScreen(contentPadding: PaddingValues) {
             SettingsRow(stringResource(R.string.settings_blocked), icon = R.drawable.ic_block, chevron = true, onClick = { nav.navigate(Screen.Blocklist) })
         }
         item(key = "g_app") { SettingsGroupHeader(stringResource(R.string.profile_group_app)) }
+        item(key = "broadcasts") {
+            SettingsRow(stringResource(R.string.nav_broadcast), icon = R.drawable.ic_radio, chevron = true,
+                onClick = { nav.switchTab(com.app.shadetube.ui.nav.Tab.Broadcast) })
+        }
         item(key = "settings") {
             SettingsRow(stringResource(R.string.settings_title), icon = R.drawable.ic_settings, chevron = true, onClick = { nav.navigate(Screen.Settings()) })
         }

@@ -87,6 +87,7 @@ internal fun SettingsScaffold(
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
+    back: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
     header: (@Composable ColumnScope.() -> Unit)? = null,
     content: LazyListScope.() -> Unit,
@@ -94,11 +95,14 @@ internal fun SettingsScaffold(
     val nav = LocalNavigator.current
     val x = ShadeTheme.extras
     val dir = LocalLayoutDirection.current
-    Column(modifier.fillMaxSize().background(x.surface0)) {
+    Column(modifier.fillMaxSize().background(if (x.isDark) Color.Black else x.surface0)) {
         ShadeTopBar(
             modifier = Modifier.statusBarsPadding(),
-            onNavigate = { nav.back() },
-            title = title,
+            onNavigate = back ?: { nav.back() },
+            center = {
+                Text(title, Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleLarge,
+                    color = x.text1, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            },
             actions = actions,
         )
         header?.invoke(this)
@@ -122,9 +126,9 @@ internal fun SettingsGroupHeader(text: String, modifier: Modifier = Modifier, co
     val locale = Locale.current
     Text(
         text.uppercase(java.util.Locale.forLanguageTag(locale.toLanguageTag())),
-        modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 8.dp),
-        style = ShadeMono.overline,
-        color = if (color != Color.Unspecified) color else x.text3,
+        modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 14.dp),
+        style = MaterialTheme.typography.labelMedium,
+        color = if (color != Color.Unspecified) color else ShadeTheme.accent.accent,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
     )
@@ -153,9 +157,9 @@ internal fun SettingsRow(
     Row(
         modifier
             .fillMaxWidth()
-            .heightIn(min = SettingsRowHeight)
+            .heightIn(min = 60.dp)
             .then(if (onClick != null) Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick) else Modifier)
-            .padding(horizontal = 20.dp, vertical = 6.dp),
+            .padding(horizontal = 15.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
@@ -163,7 +167,7 @@ internal fun SettingsRow(
             Spacer(Modifier.width(16.dp))
         }
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, color = titleColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(title, style = MaterialTheme.typography.titleMedium, color = titleColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (!subtitle.isNullOrEmpty()) {
                 Text(
                     subtitle, style = MaterialTheme.typography.bodySmall, color = if (enabled) x.text2 else x.text3,
@@ -177,7 +181,7 @@ internal fun SettingsRow(
                 value,
                 Modifier.padding(start = 4.dp),
                 style = if (valueMono) ShadeMono.medium else MaterialTheme.typography.bodyMedium,
-                color = if (enabled) x.text2 else x.text3,
+                color = if (enabled) ShadeTheme.accent.accent else x.text3,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -387,11 +391,11 @@ internal fun SettingsCard(
     val x = ShadeTheme.extras
     Column(
         modifier
-            .padding(horizontal = 20.dp)
+            .padding(horizontal = 16.dp)
             .fillMaxWidth()
-            .clip(ShadeRadius.card)
-            .background(x.surface2)
-            .border(1.dp, x.surface3, ShadeRadius.card)
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (x.isDark) Color(0xff0d0d0e) else x.surface1)
+            .border(1.dp, x.outlineVariant, RoundedCornerShape(16.dp))
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
             .padding(padding),
         content = content,
@@ -424,7 +428,7 @@ internal fun durationText(ms: Long): String {
 
 @Composable
 internal fun SettingsDivider(modifier: Modifier = Modifier) {
-    Box(modifier.padding(horizontal = 20.dp, vertical = 4.dp).fillMaxWidth().height(1.dp).background(ShadeTheme.extras.surface3))
+    Box(modifier.fillMaxWidth().height(1.dp).background(ShadeTheme.extras.outlineVariant))
 }
 
 @Preview(widthDp = 412)

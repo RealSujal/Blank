@@ -1,5 +1,9 @@
 package com.app.shadetube.ui.nowplaying
 
+import com.app.shadetube.ui.nav.Screen
+import com.app.shadetube.library.CollectionKind
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.size
@@ -49,7 +53,26 @@ internal fun NowPlayingTopBar(overline: String, name: String, onCollapse: () -> 
     val x = ShadeTheme.extras
     Row(modifier.fillMaxWidth().height(48.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         ShadeIconButton(R.drawable.ic_chevron_down, stringResource(R.string.player_collapse_cd), onCollapse, tint = x.text1, size = 48.dp)
-        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+        val nav = com.app.shadetube.ui.nav.LocalNavigator.current
+        val queue by com.app.shadetube.AppGraph.player.queue.collectAsStateWithLifecycle()
+        Column(Modifier.weight(1f).clickable(enabled = name.isNotEmpty()) {
+            val uri = queue.context.uri
+            val id = uri.substringAfter(':')
+            nav.closeNowPlaying()
+            when {
+                uri.startsWith("album:") -> nav.navigate(Screen.Collection(CollectionKind.Album, id))
+                uri.startsWith("playlist:") -> nav.navigate(Screen.Collection(CollectionKind.Playlist, id))
+                uri == "liked" -> nav.navigate(Screen.Collection(CollectionKind.Liked, ""))
+                uri.startsWith("artist:") -> nav.navigate(Screen.Artist(id))
+                uri.startsWith("smart:") -> nav.navigate(Screen.SmartList(id))
+                uri.startsWith("local") || uri == "files" -> nav.navigate(Screen.LocalFiles)
+                uri == "search" -> nav.showSearchResults(queue.context.name)
+                uri == "queue" -> nav.openNowPlaying(com.app.shadetube.ui.nav.NowPlayingPanel.Queue)
+                uri.startsWith("podcast:") -> nav.navigate(Screen.PodcastShow(id))
+                uri.startsWith("iradio:") -> nav.navigate(Screen.Broadcast())
+                else -> nav.navigate(Screen.Home)
+            }
+        }, horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 overline,
                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, letterSpacing = 0.sp),
@@ -77,6 +100,7 @@ internal fun NowPlayingTopBar(overline: String, name: String, onCollapse: () -> 
 @Composable
 internal fun TransportRow(
     isPlaying: Boolean,
+    loading: Boolean,
 
     onPrev: () -> Unit,
     onPlayPause: () -> Unit,
@@ -97,13 +121,17 @@ internal fun TransportRow(
             val player = com.app.shadetube.AppGraph.player
             val queue = player.queue.collectAsState().value
             ShadeIconButton(R.drawable.ic_shuffle, "Shuffle", { player.setShuffle(!queue.shuffle) },
-                tint = if (queue.shuffle) androidx.compose.ui.graphics.Color(0xffff5050) else x.text1, size = 44.dp)
+                tint = if (queue.shuffle) com.app.shadetube.ui.theme.ShadeTheme.accent.accent else x.text1, size = 44.dp)
         }
         ShadeIconButton(R.drawable.ic_prev, stringResource(R.string.player_prev_cd), onPrev, tint = x.text1, size = 56.dp, iconSize = 36.dp)
-        ShadeIconButton(if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play,
-            if (isPlaying) "Pause" else "Play", onPlayPause,
-            modifier = Modifier.background(androidx.compose.ui.graphics.Color.White, CircleShape),
-            tint = androidx.compose.ui.graphics.Color.Black, size = 60.dp, iconSize = 34.dp)
+        Box(contentAlignment = Alignment.Center) {
+            ShadeIconButton(if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play,
+                if (isPlaying) "Pause" else "Play", onPlayPause,
+                modifier = Modifier.background(ShadeTheme.accent.accent, CircleShape),
+                tint = ShadeTheme.accent.onAccent, size = 60.dp, iconSize = 28.dp)
+            if (loading) androidx.compose.material3.CircularProgressIndicator(
+                Modifier.size(54.dp), color = ShadeTheme.accent.onAccent, strokeWidth = 2.dp)
+        }
         ShadeIconButton(R.drawable.ic_next, stringResource(R.string.player_next_cd), onNext, tint = x.text1, size = 48.dp, iconSize = 30.dp)
         if (timer != null) ShadeIconButton(R.drawable.ic_sleep_timer, "Sleep timer", timer, tint = x.text1, size = 44.dp)
 

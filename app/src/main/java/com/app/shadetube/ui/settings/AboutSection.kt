@@ -1,6 +1,10 @@
 package com.app.shadetube.ui.settings
 
 import android.content.ActivityNotFoundException
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.app.shadetube.AppGraph
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -45,6 +49,119 @@ import com.app.shadetube.update.UpdateError
 import com.app.shadetube.update.UpdateState
 
 internal const val GITHUB_URL = "https://github.com/RealSujal/Blank"
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+internal fun UpdatePrompt() {
+    val updater = AppGraph.updater
+    val state by updater.state.collectAsStateWithLifecycle()
+    var dismissed by remember { mutableStateOf(false) }
+    val preferences by com.app.shadetube.core.SettingsStore.flow.collectAsStateWithLifecycle()
+    val enabled = preferences.updateCheck
+    var started by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var permission by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    LifecycleResumeEffect(permission) {
+        if (permission && updater.canInstall()) {
+            permission = false
+            updater.downloadAndInstall()
+        }
+        onPauseOrDispose { }
+    }
+    androidx.lifecycle.compose.LifecycleStartEffect(enabled) {
+        dismissed = false
+        if (enabled && !started) updater.check(manual = false)
+        onStopOrDispose { }
+    }
+    val current = state
+    if (!started && current !is UpdateState.Available) return
+    val release = when (current) {
+        is UpdateState.Available -> current.release
+        is UpdateState.Downloading -> current.release
+        is UpdateState.Verifying -> current.release
+        is UpdateState.ReadyToInstall -> current.release
+        is UpdateState.Installing -> current.release
+        is UpdateState.NeedsUserAction -> current.release
+        is UpdateState.Error -> current.release
+        else -> null
+    } ?: return
+    val available = UpdateState.Available(release, com.app.shadetube.update.Releases.pickAsset(release))
+    fun close() {
+        dismissed = true
+        permission = false
+        started = false
+    }
+    val apk = available.asset ?: return
+    if (!enabled || dismissed || preferences.skippedVersion == available.version) return
+    val context = LocalContext.current
+    val notes = remember(available.notes) {
+        available.notes.lineSequence().map { it.trim() }
+            .filterNot { it.startsWith("#") && it.contains(available.version) }
+            .map { it.trimStart('#', ' ').replace("**", "").replace("`", "") }
+            .map { if (it.startsWith("- ") || it.startsWith("* ")) "• " + it.drop(2) else it }
+            .joinToString("\n").trim()
+    }
+    androidx.compose.material3.ModalBottomSheet(
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        onDismissRequest = { close() }
+    ) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                com.app.shadetube.ui.components.CrescentMark(size = 44.dp)
+                Column(Modifier.padding(start = 14.dp)) {
+                    Text(when (current) {
+                        is UpdateState.Downloading -> "Downloading update"
+                        is UpdateState.Verifying -> "Verifying update"
+                        is UpdateState.Installing -> "Installing update"
+                        is UpdateState.NeedsUserAction, is UpdateState.ReadyToInstall -> "Ready to install"
+                        is UpdateState.Error -> "Update paused"
+                        else -> "Update available"
+                    }, style = MaterialTheme.typography.titleLarge)
+                    val size = if (apk.size > 0) " · " + formatBytes(context, apk.size) else ""
+                    Text("Blank ${available.version}$size", color = ShadeTheme.extras.text2)
+                }
+            }
+            when (current) {
+                is UpdateState.Downloading -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    LinearProgress(if (current.total > 0) current.fraction else null, height = 4.dp)
+                    val total = if (current.total > 0) " of " + formatBytes(context, current.total) else ""
+                    Text(formatBytes(context, current.done) + total, color = ShadeTheme.extras.text2)
+                }
+                is UpdateState.Verifying, is UpdateState.Installing -> LinearProgress(null, height = 4.dp)
+                is UpdateState.Error -> Text(updateErrorText(current.error, current.detail))
+                else -> Unit
+            }
+            Text("What's new in ${available.version}", style = MaterialTheme.typography.titleMedium)
+            Text(notes.ifEmpty { "No release notes were provided." },
+                Modifier.weight(1f, fill = false).heightIn(max = 220.dp).verticalScroll(rememberScrollState()),
+                color = ShadeTheme.extras.text2)
+            ShadeTextButton("Full release notes", { openUrl(context, "$GITHUB_URL/releases/latest") })
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                if (current is UpdateState.Downloading) {
+                    ShadeTextButton("Cancel", { close(); updater.cancel() })
+                } else {
+                    ShadeTextButton("Later", { close() })
+                    Spacer(Modifier.width(16.dp))
+                    when {
+                        current is UpdateState.NeedsUserAction -> PrimaryButton("Install", {
+                            runCatching { context.startActivity(current.intent) }
+                        })
+                        current is UpdateState.Error && current.error == UpdateError.InstallPermission ->
+                            PrimaryButton("Allow installation", {
+                                permission = true
+                                runCatching { context.startActivity(updater.installPermissionIntent()) }
+                            })
+                        current is UpdateState.Available || current is UpdateState.Error ->
+                            PrimaryButton(stringResource(R.string.settings_update_install), {
+                                started = true
+                                updater.downloadAndInstall()
+                            })
+                    }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 internal fun AboutSection(vm: SettingsViewModel, contentPadding: PaddingValues) {
@@ -98,31 +215,33 @@ internal fun AboutSection(vm: SettingsViewModel, contentPadding: PaddingValues) 
             )
         }
         item(key = "auto") {
-            SettingsSwitchRow(
-                stringResource(R.string.settings_update_auto), s.updateCheck, { v -> vm.change { it.copy(updateCheck = v) } },
-                icon = R.drawable.ic_refresh, subtitle = stringResource(R.string.settings_update_auto_sub),
-            )
+            SettingsCard(padding = 0.dp) {
+                SettingsSwitchRow(
+                    stringResource(R.string.settings_update_auto), s.updateCheck, { v -> vm.change { it.copy(updateCheck = v) } },
+                    icon = R.drawable.ic_refresh, subtitle = stringResource(R.string.settings_update_auto_sub),
+                )
+            }
         }
         item(key = "g_links") { SettingsGroupHeader(stringResource(R.string.settings_group_project)) }
         item(key = "github") {
-            SettingsRow(
-                stringResource(R.string.settings_github), icon = R.drawable.ic_external_link,
-                subtitle = GITHUB_URL.removePrefix("https://"), onClick = { openUrl(context, GITHUB_URL) },
-            )
-        }
-        item(key = "licenses") {
-            SettingsRow(
-                stringResource(R.string.settings_licenses), icon = R.drawable.ic_info, chevron = true,
-                onClick = { nav.navigate(Screen.Settings(SettingsSection.Licenses)) },
-            )
-        }
-        item(key = "crashes") {
-            SettingsRow(
-                stringResource(R.string.settings_crash_logs), icon = R.drawable.ic_warning,
-                subtitle = stringResource(R.string.settings_crash_logs_sub),
-                value = caches.crashLogs.toString(), valueMono = true,
-                trailing = if (caches.crashLogs > 0) ({ ShadeTextButton(stringResource(R.string.settings_clear), { confirmCrashes = true }) }) else null,
-            )
+            SettingsCard(padding = 0.dp) {
+                SettingsRow(
+                    stringResource(R.string.settings_github), icon = R.drawable.ic_external_link,
+                    subtitle = GITHUB_URL.removePrefix("https://"), onClick = { openUrl(context, GITHUB_URL) },
+                )
+                SettingsDivider()
+                SettingsRow(
+                    stringResource(R.string.settings_licenses), icon = R.drawable.ic_info, chevron = true,
+                    onClick = { nav.navigate(Screen.Settings(SettingsSection.Licenses)) },
+                )
+                SettingsDivider()
+                SettingsRow(
+                    stringResource(R.string.settings_crash_logs), icon = R.drawable.ic_warning,
+                    subtitle = stringResource(R.string.settings_crash_logs_sub),
+                    value = caches.crashLogs.toString(), valueMono = true,
+                    trailing = if (caches.crashLogs > 0) ({ ShadeTextButton(stringResource(R.string.settings_clear), { confirmCrashes = true }) }) else null,
+                )
+            }
         }
         item(key = "fonts") { SettingsNote(stringResource(R.string.fonts_license)) }
     }
@@ -190,7 +309,11 @@ internal fun UpdateCard(
                 Spacer(Modifier.height(12.dp))
                 SecondaryButton(stringResource(R.string.settings_check_update), onCheck, icon = R.drawable.ic_refresh)
             }
-            UpdateState.Checking -> busy(stringResource(R.string.settings_update_checking))
+            UpdateState.Checking -> {
+                busy(stringResource(R.string.settings_update_checking))
+                Spacer(Modifier.height(12.dp))
+                SecondaryButton(stringResource(R.string.settings_check_update), {}, enabled = false, icon = R.drawable.ic_refresh)
+            }
             is UpdateState.UpToDate -> {
                 line(stringResource(R.string.settings_update_up_to_date, state.current), ShadeTheme.accent.accent)
                 Spacer(Modifier.height(12.dp))

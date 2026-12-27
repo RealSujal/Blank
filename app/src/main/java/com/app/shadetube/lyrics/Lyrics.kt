@@ -68,3 +68,32 @@ fun activeLine(l: Lyrics, positionMs: Int): Int {
     }
     return lo - 1
 }
+
+// Line-only LRC has no end times. Prefer explicit blank cues, otherwise bound long holds.
+internal fun previewLine(lyrics: Lyrics, positionMs: Int): Int {
+    val i = activeLine(lyrics, positionMs)
+    val line = lyrics.lines.getOrNull(i) ?: return -1
+    if (line.text.isBlank()) return -1
+    val last = line.words.lastOrNull()?.timeMs ?: line.timeMs
+    val next = lyrics.lines.getOrNull(i + 1)?.timeMs
+    val hold = if (line.words.isEmpty()) 6000 else 2000
+    if ((next == null || next - last > hold + 2000) && positionMs - last >= hold) return -1
+    return i
+}
+
+/** Progress through the silent interval before the next sung cue. */
+internal fun waitingStep(lyrics: Lyrics, positionMs: Int): Int {
+    if (!lyrics.synced || lyrics.instrumental) return -1
+    val lines = lyrics.lines
+    val i = activeLine(lyrics, positionMs)
+    val next = (i + 1 until lines.size).firstOrNull { lines[it].text.isNotBlank() } ?: return -1
+    val current = lines.getOrNull(i)
+    val start = when {
+        current == null -> 0
+        current.text.isBlank() -> current.timeMs
+        else -> current.words.lastOrNull()?.let { it.timeMs + 2000 } ?: (current.timeMs + 6000)
+    }
+    val duration = lines[next].timeMs - start
+    if (duration <= 0 || positionMs < start) return -1
+    return ((positionMs - start) * 3L / duration).toInt().coerceIn(0, 2)
+}

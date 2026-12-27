@@ -88,6 +88,7 @@ class ShellState(
     }
 
     private fun push(screen: Screen) {
+        if (screen == Screen.Profile && nav.currentBackStackEntry?.arguments?.getString(Routes.ARG) == "Profile") return
         val tab = currentTab
         nav.navigate(Routes.detail(tab, screen))
     }
@@ -105,6 +106,14 @@ class ShellState(
     override fun switchTab(tab: Tab) {
         closeNowPlaying()
         selectTab(tab, popToRoot = false)
+    }
+
+    override var pendingSearch by mutableStateOf<String?>(null)
+
+    override fun showSearchResults(query: String) {
+        closeNowPlaying()
+        pendingSearch = query
+        selectTab(Tab.Search, popToRoot = true)
     }
 
     /**
