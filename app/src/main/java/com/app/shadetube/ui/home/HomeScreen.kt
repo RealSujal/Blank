@@ -3,6 +3,7 @@ package com.app.shadetube.ui.home
 import com.app.shadetube.ui.components.ProfileAvatar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -163,7 +164,7 @@ fun HomeScreen(contentPadding: PaddingValues) {
             onStats = { nav.navigate(Screen.Stats) },
         )
     }
-    HomeContent(
+    HomeMenus { HomeContent(
         HomeUi(
             feed = feed,
             mix = mix,
@@ -177,7 +178,7 @@ fun HomeScreen(contentPadding: PaddingValues) {
         ),
         actions,
         contentPadding,
-    )
+    ) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -229,7 +230,8 @@ fun HomeContent(ui: HomeUi, actions: HomeActions, contentPadding: PaddingValues)
                     LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         items(ui.mix.size) { i ->
                             val t = ui.mix[i]
-                            Column(Modifier.width(140.dp).clickable {
+                            val nav = LocalNavigator.current
+                            Column(Modifier.width(140.dp).combinedClickable(onLongClick = { nav.showTrackMenu(listOf(t)) }) {
                                 actions.onMix(ui.mix, i, title)
                             }) {
                                 com.app.shadetube.ui.components.Artwork(t.album.images, 140.dp, shape = RoundedCornerShape(2.dp))
@@ -300,7 +302,8 @@ private fun ContinueCard() {
     val x = ShadeTheme.extras
     val accent = ShadeTheme.accent
     val shape = RoundedCornerShape(3.dp)
-    Row(Modifier.padding(horizontal = 16.dp, vertical = 20.dp).fillMaxWidth()
+    val nav = LocalNavigator.current
+    Row(Modifier.padding(horizontal = 16.dp, vertical = 20.dp).fillMaxWidth().combinedClickable(onLongClick = { nav.showTrackMenu(listOf(track)) }, onClick = { nav.openNowPlaying() })
         .background(x.surface1, shape).border(1.dp, x.outlineVariant, shape).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically) {
         com.app.shadetube.ui.components.Artwork(track.album.images, 86.dp)
@@ -454,6 +457,7 @@ private fun RecentGrid(title: String, cards: List<Card>, now: NowPlayingState, t
             actionLabel = if (cards.size > n) stringResource(R.string.home_see_all) else null,
             onAction = onSeeAll,
         )
+        val menu = LocalCardMenu.current
         val shown = cards.take(n)
         val px = with(LocalDensity.current) { 44.dp.roundToPx() }
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -462,11 +466,11 @@ private fun RecentGrid(title: String, cards: List<Card>, now: NowPlayingState, t
                     row.forEach { c ->
                         val playing = now.playing && (c.destination as? Destination.Album)?.id == now.albumId && now.albumId.isNotEmpty()
                         if (c.destination == Destination.Liked) {
-                            LikedRecentTile(cardTitle(c), { a(c) }, Modifier.weight(1f))
+                            LikedRecentTile(cardTitle(c), { a(c) }, Modifier.weight(1f), { menu?.invoke(c) })
                         } else {
                             RecentTile(
                                 cardTitle(c), remember(c.images) { c.images.urlFor(px) }, { a(c) }, Modifier.weight(1f),
-                                kind = c.artworkKind(), isPlaying = playing,
+                                kind = c.artworkKind(), isPlaying = playing, onLongClick = { menu?.invoke(c) },
                             )
                         }
                     }
@@ -482,14 +486,14 @@ private val LocalHomeOpen = androidx.compose.runtime.staticCompositionLocalOf<(C
 
 /** [RecentTile] for Liked Songs (gradient cover instead of artwork). */
 @Composable
-private fun LikedRecentTile(title: String, onClick: () -> Unit, modifier: Modifier) {
+private fun LikedRecentTile(title: String, onClick: () -> Unit, modifier: Modifier, hold: () -> Unit) {
     val x = ShadeTheme.extras
     Row(
         modifier
             .heightIn(min = 56.dp)
             .clip(RoundedCornerShape(2.dp))
             .border(1.dp, x.outlineVariant, RoundedCornerShape(2.dp))
-            .clickable(role = Role.Button, onClick = onClick)
+            .combinedClickable(role = Role.Button, onLongClick = hold, onClick = onClick)
             .padding(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

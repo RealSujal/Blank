@@ -21,7 +21,7 @@ import java.io.InputStream
 import java.io.InterruptedIOException
 
 /**
- * Requests bounded HTTP byte ranges with the stream headers. Resumes validate Content-Range.
+ * Streams sequential reads over one connection and requests byte ranges for seeks. Resumes validate Content-Range.
  *
  * Reads continue piece by piece from the requested position; a seek is a new open() at the new offset. A piece that
  * fails is retried [MAX_RETRIES] times with backoff (400 / 1200 / 3000 ms; a piece that delivered bytes resets the
@@ -41,7 +41,11 @@ class GoogleVideoDataSource(
     private val contentLength: Long,
 ) : BaseDataSource(/* isNetwork = */ true) {
     companion object {
-        /** Bytes per range request. */
+        // Forcing a reconnect after 1 MiB interrupts 128 kbps streams around 1:04.
+        // Let the decoder apply backpressure without buffering the whole file.
+        internal fun requestRange(start: Long, end: Long, total: Long): String? =
+            if (start == 0L && end == total) null else "bytes=$start-" + (end - 1)
+
         internal fun responseEnd(status: Int, range: String?, start: Long, end: Long): Long? {
             if (status == 200) return end.takeIf { start == 0L }
             if (status != 206 || range == null) return null
@@ -187,10 +191,11 @@ class GoogleVideoDataSource(
     /** Opens a bounded range at [pos] (retrying transient failures). */
     private fun openPiece() {
         while (true) {
-            val last = minOf(end, pos + CHUNK) - 1
+            val range = requestRange(pos, end, total)
             val request = Request.Builder().url(url).also { b ->
                 for ((k, v) in headers) b.header(k, v)
-                b.header("Range", "bytes=$pos-$last").header("Accept-Encoding", "identity")
+                if (range == null) b.removeHeader("Range") else b.header("Range", range)
+                b.header("Accept-Encoding", "identity")
                 if (headers.keys.none { it.equals("User-Agent", true) }) b.header("User-Agent", Http.USER_AGENT)
             }.build()
             val c = client.newCall(request)
@@ -217,7 +222,7 @@ class GoogleVideoDataSource(
                 retryOrThrow(IOException("HTTP $status"))
                 continue
             }
-            val boundary = responseEnd(status, resp.header("Content-Range"), pos, if (status == 206) last + 1 else end)
+            val boundary = responseEnd(status, resp.header("Content-Range"), pos, end)
             if (boundary == null) {
                 resp.close()
                 throw IOException("Unexpected stream range at $pos")

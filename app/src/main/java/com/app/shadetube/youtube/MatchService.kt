@@ -696,7 +696,7 @@ class MatchService(
                 val webm = s.container.name == "webm"
                 if (webm && !allowWebm) continue
                 if (lowQuality && s.bitrate.kiloBitsPerSecond > 140) continue
-                val preferOpus = lowQuality && allowWebm && best != null && webm != (best.container.name == "webm")
+                val preferOpus = allowWebm && best != null && webm != (best.container.name == "webm")
                 if (best == null || (if (preferOpus) webm else s.bitrate > best.bitrate)) best = s
             }
             if (best == null && lowQuality) // nothing under the cap: take the smallest mp4

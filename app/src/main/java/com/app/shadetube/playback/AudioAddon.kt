@@ -64,7 +64,7 @@ internal object AudioAddon {
     suspend fun add(input: String): AudioSource = withContext(Dispatchers.IO) {
         val url = manifestUrl(input) ?: throw IOException()
         val manifest = validate(url)
-        val name = manifest.str("name").trim().take(44)
+        val name = if (Muzo.manifest(url)) "Muzo" else manifest.str("name").trim().take(44)
         val version = manifest.str("version").take(16)
         if (name.contains('/') || version.contains('/') || name.contains("live_", true)) throw IOException()
         AudioSource(AddonSecret.seal(url.toString()), name, version, strictFlac = supportsStrictFlac(manifest))
@@ -87,6 +87,7 @@ internal object AudioAddon {
     suspend fun test(secret: String) = withContext(Dispatchers.IO) {
         val url = manifestUrl(AddonSecret.open(secret)) ?: throw SourceFailure("Check saved link")
         validate(url)
+        if (Muzo.manifest(url)) return@withContext
         if (!read(endpoint(url, "search").addQueryParameter("q", "Rhiannon Fleetwood Mac").build())["tracks"].isArray) throw SourceFailure("Invalid search response")
     }
 
@@ -155,9 +156,15 @@ internal object AudioAddon {
 
     // Only spend background time on a higher tier. Never trust a quality label alone.
     suspend fun upgrade(sources: List<AudioSource>, track: Track, quality: AudioQuality, base: String,
+                        report: (String) -> Unit = {},
                         fetch: suspend (AudioSource, String) -> DirectStream? = { source, tier ->
                             val mode = if (tier == "lossless" && source.strictFlac) "strict" else tier
-                            resolve(source.secret, track, mode)?.takeIf { probe(it.url, tier) }
+                            resolveWithReason(source.secret, track, mode) { report(source.name + ": " + it) }
+                                ?.takeIf {
+                                    val ok = probe(it.url, tier)
+                                    if (!ok) report(source.name + ": Audio header check failed")
+                                    ok
+                                }
                         }): Hit? {
         val tiers = buildList {
             if (quality == AudioQuality.Lossless) add("lossless")
@@ -166,8 +173,11 @@ internal object AudioAddon {
         for (tier in tiers) for (source in sources) {
             if (!source.enabled || source.secret.isBlank() || cooling(source.secret)) continue
             if (tier == "lossless" && (source.secret == JIO || source.tier == "high")) continue
+            if (tier != "lossless" && source.isMuzo) continue
             if (tier == "high" && source.strictFlac && source.tier != "high") continue
-            val candidate = withTimeoutOrNull(3100L) { fetch(source, tier) } ?: continue
+            val resolved = withTimeoutOrNull(if (source.isMuzo) 5000L else 3100L) { Result.success(fetch(source, tier)) }
+            if (resolved == null) report(source.name + ": Upgrade timed out")
+            val candidate = resolved?.getOrNull() ?: continue
             return Hit(candidate, source, tier)
         }
         return null
@@ -197,7 +207,7 @@ internal object AudioAddon {
                 override fun onFailure(call: okhttp3.Call, e: IOException) = cont.resumeWith(Result.success(false))
                 override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) {
                     val ok = runCatching {
-                        response.use { it.code == 206 && validHeader(it.body.source().readByteArray(42L), tier) }
+                        response.use { (it.code == 206 || it.code == 200) && validHeader(it.body.source().readByteArray(42L), tier) }
                     }.getOrDefault(false)
                     cont.resumeWith(Result.success(ok))
                 }
@@ -234,11 +244,11 @@ internal object AudioAddon {
 
     suspend fun warm(sources: List<AudioSource>, track: Track) {
         if (cache == null) return
-        val source = sources.firstOrNull { it.enabled && it.secret != JIO && !cooling(it.secret) } ?: return
+        val source = sources.firstOrNull { it.enabled && !it.isMuzo && it.secret != JIO && !cooling(it.secret) } ?: return
         try {
             withTimeoutOrNull(2000) {
                 val manifest = manifestUrl(AddonSecret.open(source.secret)) ?: return@withTimeoutOrNull
-                cachedMatch(manifest, track)
+                if (manifest.host != Muzo.HOST) cachedMatch(manifest, track)
             }
         } catch (e: CancellationException) { throw e } catch (_: Exception) { /* speculative */ }
     }
@@ -313,6 +323,7 @@ internal object AudioAddon {
             val timedOut = mutableSetOf<String>()
             for (tier in tiers) for (source in active) {
                 if (source.secret in timedOut) continue
+                if (source.isMuzo && tier != "lossless") continue
                 if (source.secret == JIO && tier != "high") continue
                 if (preferred == null && source.tier == "high" && tier == "lossless") continue
                 // A FLAC-only source can otherwise silently substitute a lossy mirror
@@ -397,10 +408,18 @@ internal object AudioAddon {
 
     private suspend fun findMatch(manifest: HttpUrl, track: Track): String? {
         if (track.name.isBlank() || track.artistLine.isBlank() || track.durationMs <= 0) return null
+        if (Muzo.manifest(manifest)) {
+            if (track.videoId.matches(Regex("[A-Za-z0-9_-]{11}"))) return track.videoId
+            Muzo.checkBudget(manifest, search = true)
+        }
         val query = endpoint(manifest, "search")
             .addQueryParameter("q", "${track.name} ${track.artistLine}").build()
-        val id = bestId(read(query)["tracks"].arr, track) ?: run {
+        val response = read(query)
+        val tracks = if (Muzo.manifest(manifest)) Muzo.tracks(response) else response["tracks"].arr
+        val id = bestId(tracks, track) ?: run {
+            if (Muzo.manifest(manifest)) throw SourceFailure(if (tracks.isEmpty()) "No search results" else "No confident track match")
             val first = track.artists.firstOrNull()?.name ?: return null
+            if (manifest.host == Muzo.HOST) return null
             if (first == track.artistLine && baseTitle(track.name) == track.name) return null
             val simpler = endpoint(manifest, "search").addQueryParameter("q", "${baseTitle(track.name)} $first").build()
             bestId(read(simpler)["tracks"].arr, track) ?: return null
@@ -410,13 +429,31 @@ internal object AudioAddon {
 
     private suspend fun search(secret: String, track: Track, tier: String, matches: MutableMap<String, String?>): DirectStream? {
         val manifest = manifestUrl(AddonSecret.open(secret)) ?: return null
+        if (Muzo.manifest(manifest)) {
+            if (tier != "lossless" && tier != "strict") return null
+            return Muzo.lookup(manifest, matchKey(manifest, track)) {
+                streamFor(manifest, track, tier, secret, matches)
+            }
+        }
+        return streamFor(manifest, track, tier, secret, matches)
+    }
+
+    private suspend fun streamFor(manifest: HttpUrl, track: Track, tier: String, secret: String,
+                                  matches: MutableMap<String, String?>): DirectStream? {
         if (!matches.containsKey(secret)) matches[secret] = cachedMatch(manifest, track)
         val id = matches[secret] ?: return null
+        Muzo.checkBudget(manifest, search = false)
         val stream = endpoint(manifest, "stream").addPathSegment(id)
             .addQueryParameter("quality", tier).build()
         val result = try { read(stream) } catch (e: SourceFailure) {
             if (e.summary == "Server HTTP 404") cache?.edit()?.remove(matchKey(manifest, track))?.apply()
             throw e
+        }
+        if (Muzo.manifest(manifest)) {
+            if (result.bool("encrypted")) throw SourceFailure("Unsupported encrypted stream")
+            val raw = result.str("url").ifBlank { result.str("streamUrl") }.ifBlank { result["data"].str("url") }
+            val link = publicHttps(raw) ?: throw SourceFailure("No playable stream URL")
+            return DirectStream(link.toString())
         }
         if (result.bool("encrypted")) return null
         val url = publicHttps(result.str("url", result.str("streamUrl"))) ?: return null
@@ -433,6 +470,7 @@ internal object AudioAddon {
     private suspend fun read(url: HttpUrl): JsonElement = try {
         request(url)
     } catch (_: Retryable) {
+        if (url.host == Muzo.HOST) throw SourceFailure("Muzo unavailable")
         kotlinx.coroutines.delay(120)
         request(url)
     }
@@ -449,7 +487,7 @@ internal object AudioAddon {
             return@suspendCancellableCoroutine
         }
         val call = client.newCall(okhttp3.Request.Builder().url(url).build())
-        call.timeout().timeout(3300, TimeUnit.MILLISECONDS)
+        call.timeout().timeout(if (url.host == Muzo.HOST) 5200L else 3300L, TimeUnit.MILLISECONDS)
         cont.invokeOnCancellation { call.cancel() }
         call.enqueue(object : okhttp3.Callback {
             override fun onFailure(call: okhttp3.Call, e: IOException) {
@@ -464,6 +502,8 @@ internal object AudioAddon {
             override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) {
                 cont.resumeWith(runCatching {
                     response.use {
+                        if (url.host == Muzo.HOST) Muzo.record(url, DailyCredits.parse(null,
+                            it.header("X-RateLimit-Limit"), it.header("X-RateLimit-Remaining"), System.currentTimeMillis() / 86400000L))
                         if (it.code == 429) {
                             val seconds = (it.header("Retry-After")?.toLongOrNull() ?: 30L).coerceIn(1, 600)
                             synchronized(paused) { paused[url.host] = System.nanoTime() + seconds * 1_000_000_000L }

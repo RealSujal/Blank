@@ -34,6 +34,7 @@ import com.app.shadetube.core.AudioSource
 import com.app.shadetube.core.Settings
 import com.app.shadetube.core.SettingsStore
 import com.app.shadetube.playback.AudioAddon
+import com.app.shadetube.playback.Muzo
 import com.app.shadetube.playback.CurrentSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -95,6 +96,10 @@ internal fun PlaybackSourceButton(source: CurrentSource, badge: String?) {
 internal fun AddonsSection(vm: SettingsViewModel, contentPadding: PaddingValues) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val sources = AudioAddon.configured(settings)
+    val muzo = sources.firstOrNull { it.isMuzo }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val balance by Muzo.balance.collectAsStateWithLifecycle()
+    val loginStatus by Muzo.message.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var edit by remember { mutableStateOf<Int?>(null) }
     var menu by remember { mutableStateOf<Int?>(null) }
@@ -141,24 +146,61 @@ internal fun AddonsSection(vm: SettingsViewModel, contentPadding: PaddingValues)
         }
     }
 
-    val selected = menu?.let { sources.getOrNull(it) }
+    val selected = if (builtIn == "Muzo") muzo else menu?.let { sources.getOrNull(it) }
+    fun refreshCredits(source: AudioSource) {
+        if (busy) return
+        busy = true
+        scope.launch {
+            try {
+                Muzo.refresh(source)
+                Muzo.message.value = if (Muzo.balance.value == null) "Credit totals unavailable" else ""
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { Muzo.message.value = "Could not refresh credits. Check your connection or sign in again." }
+            finally { busy = false }
+        }
+    }
     val detail = builtIn ?: selected?.let { if (it.tidalRelay) "Tidal" else it.name }
     if (detail != null) {
         val close = { builtIn = null; menu = null }
         androidx.activity.compose.BackHandler { close() }
+        val isMuzo = selected?.isMuzo == true || builtIn == "Muzo"
+        LaunchedEffect(isMuzo, selected?.secret) {
+            if (isMuzo && selected != null && !busy && !Muzo.recentlyChecked()) refreshCredits(selected)
+        }
         SettingsScaffold(detail, contentPadding, back = close) {
+            if (isMuzo) item {
+                SettingsGroupHeader("Muzo account")
+                SettingsCard(padding = 0.dp) {
+                    if (selected != null) {
+                        val today = balance?.takeIf { it.day == System.currentTimeMillis() / 86400000L }
+                        fun amount(n: Double) = java.math.BigDecimal.valueOf(n).stripTrailingZeros().toPlainString()
+                        SettingsRow("Daily credits", value = today?.let { amount(it.used) + " / " + amount(it.limit) + " used" } ?: "—",
+                            subtitle = today?.let { amount(it.remaining) + " remaining · Resets at 00:00 UTC" } ?: "Waiting for account totals")
+                        if (today != null && today.limit > 0) LinearProgressIndicator(
+                            progress = { (today.used / today.limit).toFloat() }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+                        SettingsRow(if (busy) "Refreshing…" else "Refresh credits", enabled = !busy, onClick = { refreshCredits(selected) })
+                        SettingsDivider()
+                    }
+                    SettingsRow(if (selected == null) "Connect Muzo" else "Sign in again",
+                        subtitle = "Sign in or create an account in your browser", chevron = true, onClick = { Muzo.login(context) })
+                    SettingsDivider()
+                    SettingsRow("Use personal manifest link", chevron = true, onClick = { edit = -3 })
+                }
+                if (loginStatus.isNotBlank()) SettingsNote(loginStatus)
+            }
             item {
                 SettingsGroupHeader("Playback")
                 SettingsCard(padding = 0.dp) {
                     when {
+                        isMuzo && selected == null -> SettingsRow("Lossless", subtitle = "Connect to enable this source")
                         selected != null -> {
                             val i = sources.indexOf(selected)
                             SettingsSwitchRow("Enabled", selected.enabled, { replace(i, selected.copy(enabled = it)) })
                             SettingsDivider()
-                            SettingsRow("Audio quality", value = labels.getOrNull(tiers.indexOf(selected.tier)).orEmpty(),
+                            if (isMuzo) SettingsRow("Lossless", subtitle = "Only requested for current playback") else SettingsRow("Audio quality", value = labels.getOrNull(tiers.indexOf(selected.tier)).orEmpty(),
                                 chevron = true, onClick = { quality = i })
                             SettingsDivider()
-                            SettingsRow("Test search", subtitle = health[selected.secret] ?: "Check source availability",
+                            if (!isMuzo) SettingsRow("Test search", subtitle = health[selected.secret] ?: "Check source availability",
                                 enabled = !busy, onClick = { test(selected) })
                         }
                         detail == "Tidal" -> {
@@ -185,6 +227,7 @@ internal fun AddonsSection(vm: SettingsViewModel, contentPadding: PaddingValues)
                 SettingsGroupHeader("How it works")
                 SettingsCard {
                     Text(when {
+                        isMuzo -> "Blank checks Muzo only for a requested lossless track. Failed or exhausted lookups fall through to your next enabled source. Credits are shared with other apps using this account."
                         selected?.tidalRelay == true || builtIn == "Tidal" -> "Use your own compatible Tidal relay. It receives song and artist searches and returns direct stream links. Lossless depends on the relay and recording. Blank does not include a Tidal account."
                         selected != null -> "This add-on receives song and artist searches. Blank checks the version and duration before requesting a stream."
                         detail == "JioSaavn" -> "Spotify tracks are matched through saavn.sumit.co. Audio comes from aac.saavncdn.com. Normal skips this source."
@@ -196,10 +239,10 @@ internal fun AddonsSection(vm: SettingsViewModel, contentPadding: PaddingValues)
                     val i = sources.indexOf(selected)
                     SettingsGroupHeader("Manage")
                     SettingsCard(padding = 0.dp) {
-                        SettingsRow("Edit URL", enabled = !busy, onClick = { edit = i })
+                        if (!isMuzo) SettingsRow("Edit URL", enabled = !busy, onClick = { edit = i })
                         SettingsRow("Move up", enabled = i > 0, onClick = { move(i, i - 1); close() })
                         SettingsRow("Move down", enabled = i < sources.lastIndex, onClick = { move(i, i + 1); close() })
-                        SettingsRow("Remove", destructive = true, onClick = { remove = i })
+                        SettingsRow(if (isMuzo) "Disconnect" else "Remove", destructive = true, onClick = { remove = i })
                     }
                 }
             }
@@ -209,6 +252,10 @@ internal fun AddonsSection(vm: SettingsViewModel, contentPadding: PaddingValues)
             SettingsGroupHeader("Play order")
             if (message.isNotEmpty()) Text(message, Modifier.padding(horizontal = 20.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.onSurface)
             SettingsCard(padding = 0.dp) {
+                if (muzo == null) {
+                    SettingsRow("Muzo", subtitle = "Connect for lossless playback", chevron = true, onClick = { builtIn = "Muzo" })
+                    SettingsDivider()
+                }
                 if (tidal < 0) {
                     SettingsRow("Tidal", chevron = true, onClick = { builtIn = "Tidal" })
                     SettingsDivider()
@@ -226,7 +273,7 @@ internal fun AddonsSection(vm: SettingsViewModel, contentPadding: PaddingValues)
                                 val index = sources.indexOf(source)
                                 if (index >= 0) menu = index else builtIn = label
                             }.padding(vertical = 14.dp), color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Switch(source.enabled, { enabled ->
+                            com.app.shadetube.ui.components.ShadeSwitch(source.enabled, { enabled ->
                                 applyOrder(ordered.toMutableList().apply { set(i, source.copy(enabled = enabled)) })
                             }, enabled = !busy)
                             Icon(painterResource(R.drawable.ic_drag_handle), "Reorder $label",
@@ -255,6 +302,7 @@ internal fun AddonsSection(vm: SettingsViewModel, contentPadding: PaddingValues)
     }
     remove?.let { i ->
         Choices("Remove ${sources[i].name}?", listOf("Remove"), -1, { remove = null }) {
+            if (sources[i].isMuzo) { Muzo.clear(); builtIn = null }
             save(sources.filterIndexed { index, _ -> index != i })
             menu = null
         }
@@ -266,7 +314,7 @@ internal fun AddonsSection(vm: SettingsViewModel, contentPadding: PaddingValues)
     }
     edit?.let { index ->
         var input by remember { mutableStateOf("") }
-        AlertDialog(onDismissRequest = { edit = null }, title = { Text(if (index == -2) "Connect Tidal relay" else if (index < 0) "Add an addon" else "Replace source URL") },
+        AlertDialog(onDismissRequest = { edit = null }, title = { Text(if (index == -3) "Connect Muzo" else if (index == -2) "Connect Tidal relay" else if (index < 0) "Add an addon" else "Replace source URL") },
             text = {
                 Column {
                     Text("Use a trusted HTTPS source. It receives song titles and artist names.")
@@ -284,7 +332,17 @@ internal fun AddonsSection(vm: SettingsViewModel, contentPadding: PaddingValues)
                     message = "Checking manifest…"
                     scope.launch {
                         try {
+                        if (index == -3) require(AudioAddon.manifestUrl(value)?.let(Muzo::manifest) == true)
                         val result = AudioAddon.add(value)
+                        if (result.isMuzo) {
+                            Muzo.refresh(result)
+                            SettingsStore.update { Muzo.insert(it, result) }
+                            AppGraph.player.sourcesChanged()
+                            builtIn = "Muzo"
+                            menu = null
+                            message = ""
+                            return@launch
+                        }
                         val relay = index == -2 || sources.getOrNull(index)?.tidalRelay == true
                         val source = if (relay) result.copy(name = "Tidal", tidalRelay = true) else result
                         if (index < 0) save(if (source.isMuzo || relay) listOf(source) + sources else sources + source)

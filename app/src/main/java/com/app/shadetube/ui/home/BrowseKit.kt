@@ -258,7 +258,7 @@ fun BrowseTile(
         modifier
             .width(size)
             .clip(RoundedCornerShape(2.dp))
-            .combinedClickable(role = Role.Button, onLongClick = onLongClick, onClick = onClick),
+            .combinedClickable(role = Role.Button, onLongClick = onLongClick ?: LocalCardMenu.current?.let { show -> { show(card) } }, onClick = onClick),
         horizontalAlignment = if (center) Alignment.CenterHorizontally else Alignment.Start,
     ) {
         CardCover(card, size)
@@ -349,7 +349,7 @@ fun CardListRow(
         modifier
             .fillMaxWidth()
             .heightIn(min = 72.dp)
-            .combinedClickable(role = Role.Button, onLongClick = onLongClick, onClick = onClick)
+            .combinedClickable(role = Role.Button, onLongClick = onLongClick ?: LocalCardMenu.current?.let { show -> { show(card) } }, onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

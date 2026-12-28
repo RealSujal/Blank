@@ -117,7 +117,7 @@ internal fun AudioInfoButton(facts: StreamFacts?, source: CurrentSource, modifie
                     InfoLine("Explicit", if (song.explicitContent) "Yes" else "No")
                 }
                 InfoLine("Source", provider)
-                if (provider == "YouTube" && source.fallback.isNotEmpty()) InfoLine("Fallback", source.fallback)
+                if (source.fallback.isNotEmpty() && !source.local) InfoLine("Fallback", source.fallback)
                 if (source.requestedTier.isNotBlank()) InfoLine("Requested", source.requestedTier.replaceFirstChar { it.uppercase() })
                 InfoLine("Codec", facts?.codec ?: "Unknown")
                 InfoLine("Bit depth", facts?.bits?.let { "$it-bit" }

@@ -433,11 +433,11 @@ class PlayerTest {
     }
 
     @Test
-    fun highSelectsAac() {
+    fun highAllowsOpusFallback() {
         player.qualityProvider = QualityProvider { com.app.shadetube.core.AudioQuality.High }
         player.playContext(listOf(T("yt1", 200_000)), 0, PlayContext("t", "T"))
         run()
-        assertFalse(resolver.lastAllowWebm)
+        assertTrue(resolver.lastAllowWebm)
         assertEquals(Status.Playing, player.statusNow)
     }
 

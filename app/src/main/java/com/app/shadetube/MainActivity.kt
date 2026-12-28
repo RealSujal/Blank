@@ -70,6 +70,10 @@ class MainActivity : ComponentActivity() {
     /** VIEW / SEND / SEND_MULTIPLE of audio files or a playlist file; shell requests (open the player, debug screen). */
     private fun handleIntent(intent: Intent?) {
         if (intent == null) return
+        if (intent.action == Intent.ACTION_VIEW && com.app.shadetube.playback.Muzo.callback(intent.data)) {
+            intent.data = null
+            return
+        }
         ShellRequests.handle(intent)
         when (intent.action) {
             Intent.ACTION_VIEW, Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE -> {
