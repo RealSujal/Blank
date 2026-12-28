@@ -365,7 +365,12 @@ class Player(
     private fun refreshFormat() {
         _facts.value = if (currentTag != 0L && currentTag == engine.currentTag &&
             (statusValue == Status.Playing || statusValue == Status.Paused)
-        ) engine.inputFormat() else null
+        ) engine.inputFormat()?.let { facts ->
+            val kbps = stream?.bitrateKbps ?: 0
+            if (facts.bitrate == null && activeAddon == null && !currentLocal && !direct && !live && kbps in 1..10000)
+                facts.copy(bitrate = kbps * 1000)
+            else facts
+        } else null
     }
     val speed: StateFlow<Float> = _speed.asStateFlow()
     val volume: StateFlow<Float> = _volume.asStateFlow()

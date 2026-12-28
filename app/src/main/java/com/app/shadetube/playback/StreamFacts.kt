@@ -15,6 +15,20 @@ data class StreamFacts(
         else -> "Lossless"
     }
 
+    fun withEncodedSize(bytes: Long, durationMs: Long): StreamFacts {
+        if (bitrate != null || bytes <= 0 || durationMs <= 0) return this
+        val bps = bytes * 8000.0 / durationMs
+        return if (bps in 1.0..Int.MAX_VALUE.toDouble()) copy(bitrate = bps.toInt()) else this
+    }
+
+    fun statsLabel(): String = buildList {
+        add(codec)
+        bits?.let { add("$it-bit") }
+        rate?.let { add(String.format(java.util.Locale.ROOT, "%.1f kHz", it / 1000.0)) }
+        bitrate?.let { add((it / 1000).toString() + " kbps") }
+        channels?.let { add(when (it) { 1 -> "Mono"; 2 -> "Stereo"; else -> "$it channels" }) }
+    }.joinToString(" · ")
+
     companion object {
         private fun ByteArray.u(i: Int) = this[i].toInt() and 255
 

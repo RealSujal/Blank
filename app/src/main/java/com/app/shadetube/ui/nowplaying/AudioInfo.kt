@@ -108,7 +108,7 @@ internal fun AudioInfoButton(facts: StreamFacts?, source: CurrentSource, modifie
                 track?.let { song ->
                     Text(song.name)
                     Text(song.artistLine, color = Color.LightGray)
-                    if (song.listenCount > 0) InfoLine("Listens", song.listenCount.toString())
+                    if (song.listenCount > 0) InfoLine("Listens", com.app.shadetube.library.listenTotal(song.listenCount))
                     if (song.album.name.isNotBlank()) InfoLine("Album", song.album.name)
                     if (song.album.releaseDate.isNotBlank()) InfoLine("Release date", song.album.releaseDate)
                     if (song.trackNumber > 0) InfoLine("Track", song.trackNumber.toString())

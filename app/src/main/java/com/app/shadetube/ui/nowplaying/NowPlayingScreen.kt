@@ -551,6 +551,7 @@ private fun FullPlayer(
                     shape = RoundedCornerShape(3.dp),
                     fullCover = true, onFailure = { onArtError() },
                 )
+                ArtworkStats(Modifier.align(Alignment.BottomCenter))
             }
         }
     }
@@ -751,7 +752,9 @@ private fun FullPlayer(
         val inset by androidx.compose.animation.core.animateDpAsState(if (compact) 16.dp else 0.dp, label = "Lyrics spacing")
         Column(modifier) {
             Spacer(Modifier.height(12.dp))
-            if (immersive) Spacer(Modifier.weight(1f)) else androidx.compose.foundation.layout.BoxWithConstraints(
+            if (immersive) Box(Modifier.weight(1f).fillMaxWidth()) {
+                ArtworkStats(Modifier.align(Alignment.BottomCenter))
+            } else androidx.compose.foundation.layout.BoxWithConstraints(
                 Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp)
             ) {
                 cover(Modifier.fillMaxSize().padding(top = inset.coerceAtMost((maxHeight - maxWidth).coerceAtLeast(0.dp))))
@@ -934,4 +937,20 @@ internal fun rememberOutputLabel(): Pair<String, Boolean> {
         onDispose { am?.unregisterAudioDeviceCallback(cb) }
     }
     return label
+}
+
+@Composable
+private fun ArtworkStats(modifier: Modifier) {
+    val settings by com.app.shadetube.core.SettingsStore.flow.collectAsStateWithLifecycle()
+    if (!settings.statsForNerds) return
+    val audio by AppGraph.player.facts.collectAsStateWithLifecycle()
+    val facts = audio ?: return
+    val label = remember(facts) { facts.statsLabel() }
+    Text(
+        label, modifier.fillMaxWidth()
+            .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .68f))))
+            .padding(start = 5.dp, end = 5.dp, top = 19.dp, bottom = 7.dp),
+        color = Color.White.copy(alpha = .88f), fontSize = 11.sp, lineHeight = 14.sp,
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 2,
+    )
 }

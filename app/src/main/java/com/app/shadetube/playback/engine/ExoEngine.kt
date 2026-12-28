@@ -171,6 +171,24 @@ class ExoEngine(
 
     private val extractors = DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)
 
+    // Keep lengths keyed by playback tag so a preloaded track cannot overwrite the current one.
+    private val lengths = java.util.Collections.synchronizedMap(object : LinkedHashMap<Long, Long>() {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, Long>?) = size > 12
+    })
+
+    private fun measured(factory: DataSource.Factory, tag: Long) = DataSource.Factory {
+        val upstream = factory.createDataSource()
+        object : DataSource by upstream {
+            override fun open(dataSpec: androidx.media3.datasource.DataSpec): Long {
+                val remaining = upstream.open(dataSpec)
+                if (remaining > 0 && dataSpec.length == C.LENGTH_UNSET.toLong()) {
+                    lengths[tag] = dataSpec.position + remaining
+                }
+                return remaining
+            }
+        }
+    }
+
     private fun mediaSourceFor(s: EngineSource, file: File?): MediaSource {
         val item = MediaItem.Builder()
             .setMediaId(mediaIdOf(s.tag))
@@ -187,9 +205,9 @@ class ExoEngine(
                 } else { // backup-source proxies take a normal Range header
                     OkHttpDataSource.Factory(Http.client).setDefaultRequestProperties(s.requestHeaders).setUserAgent(s.requestHeaders["User-Agent"] ?: Http.USER_AGENT)
                 }
-                ProgressiveMediaSource.Factory(ds, extractors).createMediaSource(item)
+                ProgressiveMediaSource.Factory(measured(ds, s.tag), extractors).createMediaSource(item)
             }
-            EngineSource.Kind.Local -> ProgressiveMediaSource.Factory(DefaultDataSource.Factory(app), extractors).createMediaSource(item)
+            EngineSource.Kind.Local -> ProgressiveMediaSource.Factory(measured(DefaultDataSource.Factory(app), s.tag), extractors).createMediaSource(item)
             EngineSource.Kind.Direct -> {
                 val client = when {
                     s.isAddon -> com.app.shadetube.playback.AudioAddon.client
@@ -198,7 +216,7 @@ class ExoEngine(
                 }
                 val ds = OkHttpDataSource.Factory(client)
                     .setDefaultRequestProperties(s.requestHeaders)
-                ProgressiveMediaSource.Factory(ds, extractors).apply {
+                ProgressiveMediaSource.Factory(measured(ds, s.tag), extractors).apply {
                     if (s.isAddon) setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(0))
                 }.createMediaSource(item)
             }
@@ -452,7 +470,12 @@ class ExoEngine(
                     observedFacts = StreamFacts.inspect(mime, input.sampleRate, input.channelCount,
                         input.averageBitrate, input.initializationData.firstOrNull())
                 }
-                return observedFacts
+                val facts = observedFacts ?: return null
+                if (facts.bitrate == null) {
+                    val bytes = lengths[currentTag] ?: return facts
+                    return facts.withEncodedSize(bytes, durationMs())
+                }
+                return facts
             }
         }
         return null

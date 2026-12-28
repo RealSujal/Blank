@@ -58,6 +58,7 @@ data class Settings(
     val eqPreampDb: Float = 0f,
     /** 0 = gapless handoff, 1..12 = crossfade between tracks. */
     val crossfadeSec: Int = 0,
+    val statsForNerds: Boolean = false,
     val musicSpeed: Float = 1f,
     val podcastSpeed: Float = 1f,
 
@@ -124,6 +125,7 @@ data class Settings(
         "eqPreset" to eqPreset,
         "eqGains" to eqGains,
         "eqPreampDb" to eqPreampDb,
+        "statsForNerds" to statsForNerds,
         "crossfadeSec" to crossfadeSec,
         "musicSpeed" to musicSpeed,
         "podcastSpeed" to podcastSpeed,
@@ -193,6 +195,7 @@ data class Settings(
                 eqPreset = j.str("eqPreset", d.eqPreset),
                 eqGains = gains,
                 eqPreampDb = j.float("eqPreampDb", d.eqPreampDb),
+                statsForNerds = j.bool("statsForNerds", d.statsForNerds),
                 crossfadeSec = j.int("crossfadeSec", d.crossfadeSec).coerceIn(0, 12),
                 musicSpeed = j.float("musicSpeed", d.musicSpeed).coerceIn(0.5f, 3f),
                 podcastSpeed = j.float("podcastSpeed", d.podcastSpeed).coerceIn(0.5f, 3f),

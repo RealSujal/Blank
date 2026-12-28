@@ -144,8 +144,8 @@ fun OwnerLine(name: String, badge: String?, avatar: String? = "", onClick: (() -
 fun PlayShuffleRow(playing: Boolean, enabled: Boolean, onPlay: () -> Unit, onShuffle: () -> Unit, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         androidx.compose.material3.Button(onPlay, Modifier.weight(1f).height(48.dp), enabled = enabled,
-            colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFF20D760), contentColor = Color.Black)) {
-            com.app.shadetube.ui.components.ShadeIcon(if (playing) R.drawable.ic_pause else R.drawable.ic_play, null, tint = Color.Black)
+            colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = ShadeTheme.accent.accent, contentColor = ShadeTheme.accent.onAccent)) {
+            com.app.shadetube.ui.components.ShadeIcon(if (playing) R.drawable.ic_pause else R.drawable.ic_play, null, tint = ShadeTheme.accent.onAccent)
             Spacer(Modifier.width(8.dp))
             Text(stringResource(if (playing) R.string.player_pause_cd else R.string.action_play))
         }
