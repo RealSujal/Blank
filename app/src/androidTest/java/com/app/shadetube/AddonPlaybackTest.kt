@@ -18,20 +18,27 @@ import java.io.File
 
 /** Opt-in on a disposable debug install only. Never pass a bearer URL in instrumentation arguments. */
 class AddonPlaybackTest {
-    @Test fun automaticCalibrationUpgrade() = runBlocking {
+    @Test fun automaticCalibrationUpgrade() = calibration(null)
+    @Test fun simulatedJioFallback() = calibration(true)
+    @Test fun simulatedYoutubeFallback() = calibration(false)
+
+    private fun calibration(simulatedJio: Boolean?) = runBlocking {
         val inst = InstrumentationRegistry.getInstrumentation()
         val ctx = inst.targetContext
         val file = File(ctx.cacheDir, "calibration-source")
         assumeTrue(ctx.packageName.endsWith(".upgradepreview") && file.isFile)
         val link = try { file.readText().trim() } finally { file.delete() }
         val provider = AudioAddon.add(link)
-        val track = Track(id = "calibration", name = "Blank Calibration",
+        val track = Track(id = if (simulatedJio == null) "calibration" else "spotify:track:fixture", name = "Blank Calibration",
             artists = listOf(ArtistRef(name = "Blank Test")), durationMs = 20000)
-        var config = Settings(jioSaavn = false)
+        var config = Settings(jioSaavn = simulatedJio != null, audioSources = if (simulatedJio == null) emptyList() else listOf(provider))
+        var usedResolver = false
+        var triedJio = false
         val fallback = object : TrackStreamResolver {
             override suspend fun resolve(track: Track, allowWebm: Boolean, lowQuality: Boolean): Result<Resolved> {
                 // Simulate a late provider without involving an external music catalog.
-                config = config.copy(audioSources = listOf(provider))
+                usedResolver = true
+                if (simulatedJio == null) config = config.copy(audioSources = listOf(provider))
                 val audio = ResolvedStream("tone", link.substringBeforeLast('/') + "/base.wav",
                     320044L, "audio/wav", "pcm", 128, 0, null, Long.MAX_VALUE, "fixture", 0)
                 return Result.success(Resolved(Match("tone", track.name), audio))
@@ -47,13 +54,37 @@ class AddonPlaybackTest {
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
             val player = Player(engine, fallback, scope, settings = { config }, updateSettings = { config = it(config) })
             try {
+                if (simulatedJio != null) {
+                    player.findUpgrade = { _, _, _ -> null }
+                    player.initialLookup = { id, _, _ ->
+                        if (id == AudioAddon.JIO) triedJio = true
+                        if (simulatedJio && id == AudioAddon.JIO)
+                            DirectStream(link.substringBeforeLast('/') + "/base.wav") else null
+                    }
+                }
                 player.playContext(listOf(track), 0, PlayContext("test", "Calibration"))
                 withTimeout(10000L) {
                     while (engine.inputFormat()?.rate != 8000 || engine.positionMs() < 100) delay(25)
                 }
+                if (simulatedJio != null) {
+                    check(triedJio && usedResolver != simulatedJio)
+                    inst.sendStatus(2, android.os.Bundle().apply {
+                        putString("AudioCheck", "Synthetic fallback Jio attempted, YouTube resolver used=" + usedResolver)
+                    })
+                    return@withContext
+                }
                 val before = engine.positionMs()
+                var lastPosition = before
+                var lastProgress = android.os.SystemClock.elapsedRealtime()
                 withTimeout(15000L) {
-                    while (engine.inputFormat()?.badge != "Hi-Res Lossless" || engine.positionMs() < 1400) delay(50)
+                    while (engine.inputFormat()?.badge != "Hi-Res Lossless" || engine.positionMs() < 1400) {
+                        delay(25)
+                        val position = engine.positionMs()
+                        val now = android.os.SystemClock.elapsedRealtime()
+                        check(position >= lastPosition - 80 && now - lastProgress < 350)
+                        if (position > lastPosition) lastProgress = now
+                        lastPosition = position
+                    }
                 }
                 inst.sendStatus(2, android.os.Bundle().apply {
                     putString("AudioCheck", "Automatic 8000 Hz PCM at $before ms to ${engine.inputFormat()} at ${engine.positionMs()} ms")

@@ -140,7 +140,8 @@ class HomeViewModel : ViewModel() {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     fun playMix(tracks: List<com.app.shadetube.catalog.Track>, index: Int, title: String) {
-        AppGraph.playerControls.playContext(tracks, index, "mix", title)
+        if (index in tracks.indices) AppGraph.playerControls.playContext(listOf(tracks[index]), 0, "mix", title)
+        else AppGraph.playerControls.playContext(tracks, index, "mix", title)
     }
 
     private val _refreshing = MutableStateFlow(false)

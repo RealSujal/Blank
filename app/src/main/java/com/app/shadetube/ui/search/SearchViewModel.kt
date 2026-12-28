@@ -256,7 +256,7 @@ class SearchViewModel : ViewModel() {
     fun playTrack(index: Int) {
         val r = _state.value.results as? ResultsState.Ready ?: return
         rememberQuery()
-        AppGraph.playerControls.playContext(r.results.tracks, index, "search", r.query)
+        r.results.tracks.getOrNull(index)?.let { AppGraph.playerControls.playContext(listOf(it), 0, "search", r.query) }
     }
 
     // ---- genres ---------------------------------------------------------------------------------------------------

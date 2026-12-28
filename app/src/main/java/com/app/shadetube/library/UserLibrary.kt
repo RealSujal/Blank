@@ -470,7 +470,12 @@ class UserLibrary(
             for (h in history) {
                 val al = h.track.album
                 if (al.id.isEmpty() || !seen.add(al.id)) continue
-                out.add(if (al.images.isEmpty()) al.copy(images = coverArt(al.id)) else al)
+                // History from search and autoplay may only carry the album ID and artwork.
+                val title = al.name.ifBlank {
+                    history.firstOrNull { it.track.album.id == al.id && it.track.album.name.isNotBlank() }
+                        ?.track?.album?.name ?: h.track.name.ifBlank { h.track.artistLine }
+                }
+                out.add(al.copy(name = title, images = al.images.ifEmpty { coverArt(al.id) }))
                 if (out.size >= n) break
             }
             return out

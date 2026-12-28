@@ -18,7 +18,7 @@ object ShadeDark {
     val onError = Color(0xFF1A0B0B)
     val warning = Color(0xFFF0B35A)
     val success = Color(0xFF6FCF97)
-    val accentFallback = Color(0xFFDEFF48)
+    val accentFallback = Color(0xFFDBD9D5)
 }
 
 /** Desktop light tokens with stronger small-text contrast. */

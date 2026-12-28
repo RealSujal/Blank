@@ -21,10 +21,7 @@ import java.io.InputStream
 import java.io.InterruptedIOException
 
 /**
- * googlevideo streams fetched like YouTube's own players do (port of the HTTP side of audio/ProgressiveBuffer):
- * ~1 MB pieces addressed with the `&range=a-b` query parameter instead of a Range header — googlevideo servers throttle
- * long single connections (to about real time) and block plain long GETs, while short ranged requests are served at
- * full speed. Every request carries [headers] (the User-Agent of the client the URL was issued to).
+ * Requests bounded HTTP byte ranges with the stream headers. Resumes validate Content-Range.
  *
  * Reads continue piece by piece from the requested position; a seek is a new open() at the new offset. A piece that
  * fails is retried [MAX_RETRIES] times with backoff (400 / 1200 / 3000 ms; a piece that delivered bytes resets the
@@ -45,6 +42,15 @@ class GoogleVideoDataSource(
 ) : BaseDataSource(/* isNetwork = */ true) {
     companion object {
         /** Bytes per range request. */
+        internal fun responseEnd(status: Int, range: String?, start: Long, end: Long): Long? {
+            if (status == 200) return end.takeIf { start == 0L }
+            if (status != 206 || range == null) return null
+            val bytes = range.substringBefore('/').removePrefix("bytes ")
+            if (bytes.substringBefore('-').toLongOrNull() != start) return null
+            val last = bytes.substringAfter('-').toLongOrNull() ?: return null
+            return if (last in start until end) last + 1 else null
+        }
+
         const val CHUNK = 1L shl 20
         const val MAX_RETRIES = 3
         val BACKOFF_MS = longArrayOf(400, 1200, 3000)
@@ -137,6 +143,10 @@ class GoogleVideoDataSource(
             val want = minOf(length.toLong(), pieceEnd - pos).toInt()
             val n = try {
                 body!!.read(buffer, offset, want)
+            } catch (e: java.net.SocketTimeoutException) {
+                closePiece()
+                retryOrThrow(e)
+                continue
             } catch (e: InterruptedIOException) {
                 closePiece()
                 throw e
@@ -174,12 +184,13 @@ class GoogleVideoDataSource(
         }
     }
 
-    /** Opens the next ~1 MB piece at [pos] (retrying transient failures). */
+    /** Opens a bounded range at [pos] (retrying transient failures). */
     private fun openPiece() {
         while (true) {
-            val last = minOf(pos + CHUNK, end) - 1
-            val request = Request.Builder().url(withRangeParam(url, pos, last)).also { b ->
+            val last = minOf(end, pos + CHUNK) - 1
+            val request = Request.Builder().url(url).also { b ->
                 for ((k, v) in headers) b.header(k, v)
+                b.header("Range", "bytes=$pos-$last").header("Accept-Encoding", "identity")
                 if (headers.keys.none { it.equals("User-Agent", true) }) b.header("User-Agent", Http.USER_AGENT)
             }.build()
             val c = client.newCall(request)
@@ -206,9 +217,14 @@ class GoogleVideoDataSource(
                 retryOrThrow(IOException("HTTP $status"))
                 continue
             }
+            val boundary = responseEnd(status, resp.header("Content-Range"), pos, if (status == 206) last + 1 else end)
+            if (boundary == null) {
+                resp.close()
+                throw IOException("Unexpected stream range at $pos")
+            }
             response = resp
             body = resp.body.byteStream()
-            pieceEnd = last + 1
+            pieceEnd = boundary
             return
         }
     }

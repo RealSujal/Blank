@@ -155,17 +155,44 @@ class PlayerTest {
     }
 
     @Test
-    fun failuresAdvanceAndStop() {
+    fun albumEndsBeforeAutoplayAndSearchRefills() {
+        player.playContext(listOf(T("a"), T("b"), T("c")), 0, PlayContext("album:a", "A"))
+        run()
+        assertEquals(0, player.autoplaySlots())
+        player.next()
+        run()
+        assertEquals(0, player.autoplaySlots())
+        player.next()
+        run()
+        assertEquals(12, player.autoplaySlots())
+        player.playContext(listOf(T("a")), 0, PlayContext("search", "A"))
+        run()
+        player.appendAutoplay((1..12).map { T("r$it") })
+        assertEquals(0, player.autoplaySlots())
+        player.next()
+        run()
+        assertEquals(1, player.autoplaySlots())
+        player.jumpTo(5)
+        run()
+        assertEquals("r5", player.jumpSeed)
+        assertEquals(5, player.autoplaySlots())
+    }
+
+    @Test
+    fun failuresWaitForExplicitNext() {
         blocked.add("b")
         engine.failing.add("x")
-        // A missing file: an error, then (1.5 s later) the next track.
+        // A failure leaves the selection intact until explicit transport input.
         player.playContext(listOf(T("x"), T("c")), 0, PlayContext("test5", "Test"))
         run()
         assertEquals(Status.Error, player.statusNow)
         assertEquals(PlaybackError.FileUnreadable, player.lastError.value)
         advance(1400)
         assertEquals(listOf("x"), started)
-        advance(200)
+        advance(5000)
+        assertEquals(listOf("x"), started)
+        player.next()
+        run()
         assertEquals(listOf("x", "c"), started)
         engine.finish()
         run()
@@ -178,8 +205,8 @@ class PlayerTest {
         advance(1600)
         advance(5000)
         assertEquals(1, started.size)
-        assertEquals(Status.Idle, player.statusNow)
-        assertEquals(PlaybackError.NothingPlayable, player.lastError.value)
+        assertEquals(Status.Error, player.statusNow)
+        assertEquals(PlaybackError.FileUnreadable, player.lastError.value)
         assertEquals(RepeatMode.All, settings.repeat)
     }
 
@@ -286,13 +313,27 @@ class PlayerTest {
         assertEquals(Status.Error, player.statusNow)
         assertEquals(PlaybackError.PlaybackFailed, player.lastError.value)
 
-        // No match: an error notice with the failure kind, then the next track.
+        // No match: an error notice with the failure kind, then wait for user input.
         resolver.failing.add("yt2")
         player.playContext(listOf(T("yt2"), T("yt3")), 0, PlayContext("t", "T"))
         run()
         assertEquals(PlaybackError.NoMatch, player.lastError.value)
-        advance(1600)
+        advance(6000)
+        assertEquals("yt2", player.currentTrack!!.id)
+        player.next()
+        run()
         assertEquals("yt3", player.currentTrack!!.id)
+    }
+
+    @Test
+    fun offlineFailuresStayOnCurrentTrack() {
+        player.offline = { true }
+        resolver.failing.add("yt2")
+        player.playContext(listOf(T("yt2"), T("yt3")), 0, PlayContext("t", "T"))
+        run()
+        advance(6000)
+        assertEquals("yt2", player.currentTrack!!.id)
+        assertEquals(PlaybackError.NoMatch, player.lastError.value)
     }
 
     @Test
@@ -535,8 +576,12 @@ class PlayerTest {
         player.playContext(listOf(T("spotify:track:A"), T("spotify:track:B")), 0, PlayContext("album:x", "X"))
         run()
         run()
-        // One fetch for the current track's radio; only new, unblocked tracks are appended.
-        assertEquals(listOf("spotify:track:A"), fetches)
+        // Preserve the album until its final track, then seed from that track.
+        assertTrue(fetches.isEmpty())
+        player.next()
+        run()
+        run()
+        assertEquals(listOf("spotify:track:B"), fetches)
         assertEquals(listOf("spotify:track:A", "spotify:track:B", "spotify:track:R1", "spotify:track:R2"), player.items.map { it.id })
         assertTrue(notices.contains(PlayerNotice.EndlessAppended(2)))
         // Enough left now: no new fetch; each seed once per queue.
@@ -548,6 +593,18 @@ class PlayerTest {
         player.jumpTo(3)
         run()
         assertEquals(1, fetches.size)
+    }
+
+    @Test
+    fun promoteAutoplayOnce() {
+        player.playContext(listOf(T("A")), 0, PlayContext.QUEUE)
+        player.appendAutoplay(listOf(T("B"), T("C")))
+        val c = player.items.last()
+        player.promoteUpcoming(c)
+        player.promoteUpcoming(c)
+        assertEquals(listOf("A", "C", "B"), player.order.map { player.items[it].id })
+        assertFalse(player.isAutoplay(c))
+        assertTrue(player.isAutoplay(player.items[player.order.last()]))
     }
 
     @Test

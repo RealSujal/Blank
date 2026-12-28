@@ -11,7 +11,7 @@
     <string name="shell_err_station_unreachable">Radyo yayınına bağlanılamadı</string>
     <string name="shell_err_file_unsupported">Bu dosya biçimi çalınamıyor — sonraki şarkıya geçiliyor</string>
     <string name="shell_err_file_unreadable">Dosya okunamadı — sonraki şarkıya geçiliyor</string>
-    <string name="shell_err_playback_failed">Oynatma hatası — sonraki şarkıya geçiliyor</string>
+    <string name="shell_err_playback_failed">Oynatma hatası</string>
     <string name="shell_mf_unavailable">video kullanılamıyor</string>
     <string name="shell_mf_age_restricted">yaş kısıtlamalı video</string>
     <string name="shell_mf_purchase">video satın alma gerektiriyor</string>

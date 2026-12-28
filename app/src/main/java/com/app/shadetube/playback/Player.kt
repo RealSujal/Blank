@@ -18,6 +18,7 @@ import com.app.shadetube.youtube.ResolvedStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
@@ -67,8 +68,6 @@ class Player(
         /** Preload the next item this long before the end (C++ kPrefetchWindowMs). */
         const val PREFETCH_WINDOW_MS = 25_000L
 
-        /** A terminal failure moves on after this pause, so the user sees what happened. */
-        const val ERROR_ADVANCE_MS = 1500L
 
         /** previous(): later than this into a track restarts it instead of going back. */
         const val RESTART_THRESHOLD_MS = 3000L
@@ -147,6 +146,31 @@ class Player(
 
     private val q = PlayQueue()
     private var context = PlayContext()
+    private val autoplayTracks = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<Track, Boolean>())
+    fun isAutoplay(track: Track) = track in autoplayTracks
+    internal var jumpSeed: String? = null
+    private var jumpedSlots = 0
+    internal fun autoplaySlots(): Int {
+        if (q.current == null) return 0
+        val remaining = q.remainingPlayable(12)
+        if (jumpSeed != null && jumpSeed == q.current?.id) return maxOf(jumpedSlots, 12 - remaining).coerceAtMost(12)
+        if (context.uri.substringBefore(':') in listOf("album", "playlist", "artist") &&
+            !isAutoplay(q.current!!) && remaining > 0) return 0
+        return 12 - remaining
+    }
+
+    internal fun appendAutoplay(tracks: List<Track>): Int {
+        val copies = tracks.map { it.copy() }
+        autoplayTracks.addAll(copies)
+        return extend(copies)
+    }
+
+    private fun disableAutoplay() {
+        for (i in q.order.lastIndex downTo q.pos + 1) {
+            if (isAutoplay(q.trackAt(i))) removeAt(i)
+        }
+        jumpSeed = null
+    }
     private var queueGen = 0L
 
     private var statusValue = Status.Idle
@@ -160,6 +184,7 @@ class Player(
         }
     private var upgradeJob: Job? = null
     private var automaticUpgrade = true
+    internal var initialLookup: (suspend (String, Track, String) -> DirectStream?)? = null
     internal var findUpgrade: suspend (Track, AudioQuality, String) -> AudioAddon.Hit? =
         { track, quality, base -> AudioAddon.upgrade(AudioAddon.sources(settings(), track), track, quality, base) }
     private var match: Match? = null
@@ -193,11 +218,6 @@ class Player(
     /** The current item plays from a local file (no YouTube fallbacks). */
     private var currentLocal = false
 
-    /** Consecutive tracks that failed to start (stops a queue that can't play). */
-    private var failStreak = 0
-
-    /** The load scheduleErrorAdvance() is for. */
-    private var errorTag = 0L
 
     /** Stopped because the queue ran out (extend() continues). */
     private var endedAtEnd = false
@@ -208,6 +228,11 @@ class Player(
     private var direct = false
     private var activeAddon: EngineSource? = null
     private var fallbackReason = ""
+    private val sourceFailures = linkedMapOf<String, String>()
+    val failedSources: Map<String, String> get() = sourceFailures.toMap()
+    private fun sourceFailure(message: String) {
+        sourceFailures[message.substringBefore(": ")] = message.substringAfter(": ")
+    }
 
     private fun addonSource(hit: AudioAddon.Hit, tag: Long, track: Track) = EngineSource(
         tag = tag, kind = EngineSource.Kind.Direct, url = hit.audio.url, isAddon = true,
@@ -265,6 +290,7 @@ class Player(
                     val upgraded = addonSource(hit, ++tagCounter, track)
                     // This is the same queue entry. Keep history, lyrics and the live playhead.
                     dropPrepared()
+                    if (!engine.handoff(upgraded) { eligible() }) return@repeat
                     val continuing = upgradeJob
                     upgradeJob = null
                     currentTag = upgraded.tag
@@ -275,10 +301,9 @@ class Player(
                     fallbackReason = ""
                     match = null
                     stream = null
-                    pendingSeekMs = at
+                    pendingSeekMs = -1
                     resolveAutoplay = true
-                    setStatus(Status.Buffering)
-                    engine.open(upgraded, at, true)
+                    setStatus(Status.Playing)
                     watchAddon(upgraded.tag, at)
                     notifyChanged()
                     if (hit.tier == "lossless" || quality == AudioQuality.High) return@withTimeoutOrNull
@@ -361,6 +386,11 @@ class Player(
 
     /** Follows the equalizer settings (the settings page edits them at any time). Call once (AppGraph). */
     fun observeSettings(flow: kotlinx.coroutines.flow.Flow<Settings> = SettingsStore.flow) {
+        scope.launch {
+            flow.map { it.endlessPlayback }.distinctUntilChanged().collect { enabled ->
+                if (!enabled) disableAutoplay() else if (statusValue == Status.Playing) checkQueueLow()
+            }
+        }
         scope.launch {
             flow.map { EqSettings.of(it.eqEnabled, it.eqPreampDb, it.eqGains) }.distinctUntilChanged().collect { engine.setEqualizer(it) }
         }
@@ -553,11 +583,12 @@ class Player(
                 return
             }
             is PlayQueue.Start.Ok -> {
+                autoplayTracks.clear()
+                jumpSeed = null
                 q.items.clear()
                 q.items.addAll(start.tracks)
                 context = ctx
                 queueGen++
-                failStreak = 0
                 dropPrepared()
                 q.rebuildOrder(start.itemIndex)
                 loadCurrent(0, true)
@@ -618,7 +649,6 @@ class Player(
         q.replaceUpcoming(tracks) // the current track (item 0) stays at the play slot; shuffle mixes the rest
         context = ctx
         queueGen++
-        failStreak = 0
         dropPrepared()
         notifyChanged()
         checkQueueLow()
@@ -635,11 +665,24 @@ class Player(
         notifyChanged()
     }
 
+    fun promoteUpcoming(track: Track) {
+        val at = (q.pos + 1 until q.order.size).firstOrNull { q.trackAt(it) === track } ?: return
+        if (!q.usable(track)) return
+        val target = (q.pos + 1 until at).firstOrNull { isAutoplay(q.trackAt(it)) } ?: at
+        if (!isAutoplay(track) && target == at) return
+        q.removeAt(at)
+        autoplayTracks.remove(track)
+        dropPrepared()
+        insertAt(target, listOf(track))
+    }
+
     fun enqueue(tracks: List<Track>) {
         if (q.isEmpty) {
             playContext(tracks, 0, PlayContext.QUEUE)
             return
         }
+        val tail = (q.pos + 1 until q.order.size).firstOrNull { isAutoplay(q.trackAt(it)) }
+        if (tail != null) { insertAt(tail, tracks); return }
         q.enqueue(tracks)
         notifyChanged()
     }
@@ -676,7 +719,8 @@ class Player(
     /** Index in the play order (the queue list); plays even a skipped item. */
     fun jumpTo(orderIndex: Int) {
         if (orderIndex < 0 || orderIndex >= q.order.size) return
-        failStreak = 0
+        jumpedSlots = (orderIndex - q.pos).coerceIn(0, 12)
+        jumpSeed = if (orderIndex > q.pos + 1) q.trackAt(orderIndex).id else null
         q.pos = orderIndex
         loadCurrent(0, true)
     }
@@ -837,13 +881,11 @@ class Player(
     }
 
     fun next() {
-        failStreak = 0
         advance(true)
     }
 
     fun previous() {
         if (q.current == null) return
-        failStreak = 0
         val prev = q.previousSlot()
         if (live && prev < 0) return // a station has no start to go back to
         if (!live && (positionMs() > RESTART_THRESHOLD_MS || prev < 0)) {
@@ -875,42 +917,7 @@ class Player(
         checkQueueLow()
     }
 
-    /** After a terminal failure: [advanceAfterError] in 1.5 s, if the failed load is still the current one. */
-    private fun scheduleErrorAdvance() {
-        errorTag = currentTag
-        val tag = errorTag
-        scope.launch {
-            delay(ERROR_ADVANCE_MS)
-            // Only if the failed load is still the current one (the user may have picked another track meanwhile).
-            if (statusValue == Status.Error && currentTag == tag) advanceAfterError()
-        }
-    }
-
-    /**
-     * A track failed for good (no YouTube match, unreadable file, stream error): go on with the next track the player
-     * may pick. Never back onto the failed slot, and a failure streak as long as the playable queue stops instead of
-     * looping.
-     */
-    private fun advanceAfterError() {
-        if (q.order.isEmpty()) return
-        failStreak++
-        when (q.advanceAfterError(failStreak)) {
-            null -> return
-            PlayQueue.ErrorAdvance.QueueEnded -> { // the queue ran out (endless playback may still extend it)
-                failStreak = 0
-                stopAtEnd()
-            }
-            PlayQueue.ErrorAdvance.GiveUp -> {
-                Log.w("player", "$failStreak failures in a row: stopping")
-                failStreak = 0
-                setStatus(Status.Idle)
-                engine.stop()
-                error(PlaybackError.NothingPlayable)
-                notifyChanged()
-            }
-            PlayQueue.ErrorAdvance.Moved -> loadCurrent(0, true)
-        }
-    }
+    internal var offline: () -> Boolean = { false }
 
     /** "Yanlış eşleşme?": the user picked another YouTube video: pin it and continue at the same position. */
     fun useMatch(m: Match) {
@@ -1042,6 +1049,8 @@ class Player(
 
         val track = q.trackAt(orderIndex)
         val tryJio = bypassStreamCache && activeAddon?.addonName?.let { it != "JioSaavn" } == true
+        if (!bypassStreamCache) sourceFailures.clear()
+        else activeAddon?.let { sourceFailures[it.addonName] = "Stream failed or stalled" }
         fallbackReason = when {
             !bypassStreamCache -> ""
             activeAddon != null -> "Stream failed or stalled"
@@ -1110,7 +1119,7 @@ class Player(
                     Log.w("player", "episode \"${track.name}\" unavailable: $lastErrorText")
                     error(PlaybackError.EpisodeFailed, track)
                     notifyChanged()
-                    scheduleErrorAdvance()
+                    if (!currentLocal) offline()
                 }
             }
             notifyChanged()
@@ -1122,18 +1131,67 @@ class Player(
         val webm = allowWebm && !retryAac && quality == AudioQuality.Normal && !(bypassStreamCache && retries > 0)
         val low = quality == AudioQuality.Normal
         resolveJob = scope.launch {
-            val sources = AudioAddon.sources(settings(), track)
-            if ((!bypassStreamCache || tryJio) && sources.isNotEmpty()) {
+            suspend fun youtube(): Result<Resolved> {
+                val cached = if (bypassStreamCache) resolver.cachedMatch(track.id) else null
+                if (cached != null) {
+                    val fresh = resolver.stream(cached.videoId, webm, low, true)
+                    if (fresh.isSuccess) return fresh.map { Resolved(cached, it) }
+                    fresh.exceptionOrNull()?.let { if (it is CancellationException) throw it }
+                    // Let the matcher reconsider an unavailable cached candidate.
+                    if (fresh.exceptionOrNull()?.let(resolver::failureOf) != com.app.shadetube.youtube.MatchFailure.Unavailable)
+                        return fresh.map { Resolved(cached, it) }
+                }
+                return resolver.resolve(track, webm, low)
+            }
+            var fallback: kotlinx.coroutines.Deferred<Result<Resolved>>? = null
+            val config = settings()
+            val sources = AudioAddon.sources(config, track)
+            val youtubeOn = config.youtubeEnabled
+            val customOrder = config.youtubePosition != Int.MAX_VALUE || config.jioPosition != Int.MAX_VALUE
+            // A manual Normal selection must not be answered by a FLAC-only relay.
+            val manualNormal = requested == AudioQuality.Normal && preferred == null
+            if (!manualNormal && (!bypassStreamCache || tryJio) && sources.isNotEmpty()) {
                 var reason = "Source timed out"
-                val hit = if (automaticUpgrade && quality != AudioQuality.Normal) {
-                    kotlinx.coroutines.withTimeoutOrNull(1500L) {
-                        AudioAddon.first(sources, track, quality, report = { reason = it })
+                val hit = if (customOrder && !bypassStreamCache && preferred == null) {
+                    var selected: AudioAddon.Hit? = null
+                    for (row in AudioAddon.ordered(config)) {
+                        if (!row.enabled) continue
+                        if (row.secret == AudioAddon.YOUTUBE) {
+                            val attempt = youtube()
+                            fallback = kotlinx.coroutines.CompletableDeferred(attempt)
+                            if (attempt.isSuccess) break
+                            sourceFailures["YouTube"] = "No playable match"
+                        } else if (row in sources) {
+                            selected = AudioAddon.first(listOf(row), track, quality,
+                                report = { if (tag == currentTag) { reason = it; sourceFailure(it) } }, lookup = initialLookup)
+                            if (selected != null) break
+                        }
+                    }
+                    selected
+                } else if (automaticUpgrade && quality != AudioQuality.Normal) {
+                    val pending = async {
+                        AudioAddon.quick(sources, track, quality, report = { if (tag == currentTag) { reason = it; sourceFailure(it) } }, lookup = initialLookup)
+                    }
+                    val early = kotlinx.coroutines.withTimeoutOrNull(1500L) { pending.await() }
+                    if (!youtubeOn || pending.isCompleted) early ?: pending.await() else {
+                        val yt = async { youtube() }
+                        fallback = yt
+                        kotlinx.coroutines.selects.select<AudioAddon.Hit?> {
+                            pending.onAwait { it }
+                            yt.onAwait { result ->
+                                if (result.isSuccess) {
+                                    pending.cancel()
+                                    null
+                                } else pending.await()
+                            }
+                        }
                     }
                 } else AudioAddon.first(sources, track, quality,
-                    if (tryJio) AudioAddon.JIO else preferred, report = { reason = it })
+                    if (tryJio) AudioAddon.JIO else preferred, report = { if (tag == currentTag) { reason = it; sourceFailure(it) } })
                 if (tag != currentTag) return@launch
                 if (hit == null && sources.any { it.enabled }) fallbackReason = reason
                 if (hit != null && AudioAddon.sources(settings(), track) == sources) {
+                    fallback?.cancel()
                     val src = addonSource(hit, tag, track)
                     activeAddon = src
                     stream = null
@@ -1144,23 +1202,27 @@ class Player(
                     return@launch
                 }
             }
-            val r: Result<Resolved> = if (bypassStreamCache) {
-                val cached = resolver.cachedMatch(track.id)
-                if (cached != null) resolver.stream(cached.videoId, webm, low, true).map { Resolved(cached, it) }
-                else resolver.resolve(track, webm, low)
-            } else {
-                resolver.resolve(track, webm, low)
+            if (!youtubeOn) {
+                if (tag != currentTag) return@launch
+                sourceFailures["YouTube"] = "Disabled in Add-ons"
+                setStatus(Status.Error)
+                pendingSeekMs = startMs
+                error(PlaybackError.PlaybackFailed, track)
+                notifyChanged()
+                return@launch
             }
+            val r = fallback?.await() ?: youtube()
             if (tag != currentTag) return@launch // superseded
             r.onFailure { e ->
                 if (e is CancellationException) return@launch
                 lastErrorText = e.message ?: e.javaClass.simpleName
                 setStatus(Status.Error)
-                pendingSeekMs = -1
+                pendingSeekMs = startMs
                 Log.w("player", "resolve failed for \"${track.name}\": $lastErrorText")
+                sourceFailures["YouTube"] = "No playable match"
                 error(PlaybackError.NoMatch, track, resolver.failureOf(e))
                 notifyChanged()
-                scheduleErrorAdvance() // skip ahead after a short pause so the user sees what happened
+                if (!currentLocal) offline()
                 return@launch
             }
             val res = r.getOrThrow()
@@ -1200,12 +1262,14 @@ class Player(
         }
     }
 
+    private var warmJob: Job? = null
+
     private fun maybePrefetch() {
         // Nothing is preloaded for or after a live item: a station never ends, and opening one early would stream it.
         // A crossfade needs the next track ready, so it implies preloading.
         val s = settings()
         val preload = s.preloadNext || s.crossfadeSec > 0
-        if (!preload || statusValue != Status.Playing || prepared != null || prefetchTag != 0L || live) return
+        if (upgradeJob?.isActive == true || !preload || statusValue != Status.Playing || prepared != null || prefetchTag != 0L || live) return
         val dur = durationMs()
         val posMs = positionMs()
         if (dur <= 0 || dur - posMs > PREFETCH_WINDOW_MS + s.crossfadeSec * 1000L) return
@@ -1233,9 +1297,23 @@ class Player(
         // Tied to the track it was issued for: any track change or slot move meanwhile rejects the result.
         val forTag = currentTag
         val forPos = q.pos
+        // Warm only metadata for the second item. No third decoder or media download.
+        val second = q.playableFrom(nextPos + 1, 1)
+        if (second >= 0 && nextPos > q.pos) {
+            val later = q.trackAt(second)
+            if (localSourceFor(later.id) == null && directStreams?.handles(later) != true &&
+                liveStreams?.isLive(later) != true) {
+                warmJob?.cancel()
+                warmJob = scope.launch(lowDispatcher) {
+                    AudioAddon.warm(AudioAddon.sources(s, later), later)
+                }
+            }
+        }
         prefetchJob = scope.launch {
-            val hit = if (track.id == preloadFailed) null else AudioAddon.first(AudioAddon.sources(s, track), track, quality)
-            val r = if (hit != null) null else try {
+            val beforeYoutube = AudioAddon.ordered(s).takeWhile { !it.enabled || it.secret != AudioAddon.YOUTUBE }
+            val candidates = AudioAddon.sources(s, track).filter { it in beforeYoutube }
+            val hit = if (track.id == preloadFailed) null else AudioAddon.first(candidates, track, quality)
+            val r = if (hit != null || !s.youtubeEnabled) null else try {
                 withContext(lowDispatcher) { resolver.resolve(track, webm, low) }
             } catch (e: CancellationException) {
                 throw e
@@ -1243,7 +1321,7 @@ class Player(
             if (prefetchTag != tag) return@launch
             prefetchTag = 0
             prefetchJob = null
-            if (settings().jioSaavn != s.jioSaavn || settings().audioSources != s.audioSources || qualityProvider.quality() != quality) return@launch
+            if (AudioAddon.ordered(settings()) != AudioAddon.ordered(s) || qualityProvider.quality() != quality) return@launch
             if (track.id == preloadFailed) retryPreloadOnYouTube = false
             val res = r?.getOrNull()
             if (currentTag != forTag || q.pos != forPos) return@launch
@@ -1260,6 +1338,7 @@ class Player(
 
     /** Forget the prepared next track + any prefetch in flight. */
     private fun dropPrepared() {
+        warmJob?.cancel()
         prepared = null
         prefetchTag = 0
         prefetchJob?.cancel()
@@ -1273,7 +1352,7 @@ class Player(
         post {
             val h = onQueueLow ?: return@post
             if (q.repeat != RepeatMode.Off || q.current == null) return@post
-            if (q.remainingPlayable(2) <= 1) h()
+            if (q.remainingPlayable(2) <= 1 || (settings().endlessPlayback && autoplaySlots() > 0 && (q.current?.id?.startsWith("spotify:track:") == true || jumpSeed != null || q.current?.artists?.any { it.id.startsWith("spotify:artist:") } == true))) h()
         }
     }
 
@@ -1290,7 +1369,6 @@ class Player(
                 q.learnDuration(engine.durationMs())
                 pendingSeekMs = -1
                 retries = 0
-                failStreak = 0
                 liveReleaseJob?.cancel()
             }
             EngineState.Paused -> setStatus(Status.Paused)
@@ -1301,7 +1379,7 @@ class Player(
     }
 
     override fun onEngineEnded(finished: Long, next: Long) {
-        if (finished != currentTag) return
+        if (finished != currentTag || statusValue == Status.Error) return
         val p = prepared
         if (next != 0L && p != null && p.tag == next) {
             // Gapless / crossfade: the engine is already playing the prepared track. Its slot is re-checked.
@@ -1364,10 +1442,15 @@ class Player(
             setStatus(Status.Error)
             error(if (kind == EngineErrorKind.UnsupportedFormat) PlaybackError.FileUnsupported else PlaybackError.FileUnreadable, q.current)
             notifyChanged()
-            scheduleErrorAdvance()
             return
         }
         val at = pendingSeekMs.takeIf { it >= 0 } ?: engine.positionMs()
+        if (kind == EngineErrorKind.Network && offline()) {
+            pendingSeekMs = at
+            setStatus(Status.Error)
+            notifyChanged()
+            return
+        }
         if (activeAddon != null) {
             startResolve(q.pos, at, resolveAutoplay, bypassStreamCache = true)
             return
@@ -1385,7 +1468,7 @@ class Player(
             setStatus(Status.Error)
             error(if (kind == EngineErrorKind.UnsupportedFormat) PlaybackError.EpisodeFormatUnsupported else PlaybackError.EpisodeFailed, q.current)
             notifyChanged()
-            scheduleErrorAdvance()
+            if (!currentLocal) offline()
             return
         }
         if (kind == EngineErrorKind.UnsupportedFormat && allowWebm && stream?.mimeType?.contains("webm") == true) {
@@ -1405,9 +1488,10 @@ class Player(
         }
         lastErrorText = message
         setStatus(Status.Error)
+        sourceFailures["YouTube"] = if (message.startsWith("HTTP 403")) "Access denied (HTTP 403)" else "Stream could not be played"
         error(PlaybackError.PlaybackFailed, q.current)
         notifyChanged()
-        scheduleErrorAdvance()
+        if (!currentLocal) offline()
     }
 
     /**
@@ -1455,7 +1539,7 @@ class Player(
         q.current?.let { station -> onLiveFailed?.invoke(station, kind) }
         error(if (kind == EngineErrorKind.UnsupportedFormat) PlaybackError.StationUnsupported else PlaybackError.StationUnreachable, q.current)
         notifyChanged()
-        scheduleErrorAdvance()
+        if (!currentLocal) offline()
     }
 
     override fun onEngineTitle(title: String?, raw: ByteArray?, tag: Long) {

@@ -10,7 +10,7 @@
     <string name="shell_err_station_unreachable">Couldn\'t connect to the station</string>
     <string name="shell_err_file_unsupported">This file format can\'t be played — skipping to the next song</string>
     <string name="shell_err_file_unreadable">Couldn\'t read the file — skipping to the next song</string>
-    <string name="shell_err_playback_failed">Playback error — skipping to the next song</string>
+    <string name="shell_err_playback_failed">Playback failed</string>
     <string name="shell_mf_unavailable">video unavailable</string>
     <string name="shell_mf_age_restricted">age-restricted video</string>
     <string name="shell_mf_purchase">video requires purchase</string>

@@ -20,6 +20,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.app.shadetube.core.SettingsStore
 import com.app.shadetube.AppGraph
 import com.app.shadetube.R
 import com.app.shadetube.catalog.Track
@@ -85,11 +86,23 @@ internal fun RelatedPanel(nestedScroll: NestedScrollConnection, bottomPadding: D
     val player = AppGraph.player
     val state by vm.state.collectAsStateWithLifecycle()
     val current by player.current.collectAsStateWithLifecycle()
+    val settings by SettingsStore.flow.collectAsStateWithLifecycle()
     val startRadio = {
         current?.let { AppGraph.radio.startRadio(it.id, it.name) }
         Unit
     }
     LazyColumn(Modifier.fillMaxSize().nestedScroll(nestedScroll), contentPadding = PaddingValues(bottom = bottomPadding)) {
+        item("autoplay") {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                androidx.compose.material3.Text(stringResource(R.string.settings_autoplay_similar),
+                    modifier = Modifier.weight(1f), color = androidx.compose.ui.graphics.Color.White)
+                androidx.compose.material3.Switch(settings.endlessPlayback, onCheckedChange = { enabled ->
+                    SettingsStore.update { it.copy(endlessPlayback = enabled) }
+                    if (enabled) AppGraph.radio.endlessCheck()
+                })
+            }
+        }
         when (val s = state) {
             RelatedUi.Loading -> item("sk") { TrackListSkeleton(rows = 5) }
             is RelatedUi.Empty -> item("empty") {

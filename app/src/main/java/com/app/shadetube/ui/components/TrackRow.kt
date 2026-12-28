@@ -208,6 +208,7 @@ fun TrackRow(
     blocked: Boolean = false,
     dragging: Boolean = false,
     showArtwork: Boolean = true,
+    onQueueSwipe: (() -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(start = 20.dp, end = 8.dp),
     trailing: (@Composable RowScope.() -> Unit)? = null,
     onClick: () -> Unit = {},
@@ -222,7 +223,7 @@ fun TrackRow(
         title = track.name,
         subtitle = track.artistLine,
         artworkUrl = url,
-        modifier = if (dragging || blocked) modifier else modifier.queueSwipe(track),
+        modifier = if (dragging || blocked) modifier else modifier.queueSwipe(track, onQueueSwipe),
         duration = remember(track.durationMs) { if (track.durationMs > 0) formatDuration(track.durationMs.toLong()) else null },
         isCurrent = isCurrent,
         isPlaying = isPlaying,
@@ -242,32 +243,33 @@ fun TrackRow(
     )
 }
 
-internal fun Modifier.queueSwipe(track: Track): Modifier = composed {
+internal fun Modifier.queueSwipe(track: Track, onQueue: (() -> Unit)? = null): Modifier = composed {
+    val action = androidx.compose.runtime.rememberUpdatedState(onQueue)
     if (androidx.compose.ui.platform.LocalInspectionMode.current) return@composed this
     val nav = com.app.shadetube.ui.nav.LocalNavigator.current
     val message = stringResource(R.string.snackbar_added_to_queue)
     val distance = remember(track.id) { androidx.compose.runtime.mutableFloatStateOf(0f) }
     val latest = androidx.compose.runtime.rememberUpdatedState(track)
     this.pointerInput(track.id) {
-        val threshold = 72.dp.toPx()
+        val threshold = size.width * .40f
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
             val start = awaitTouchSlopOrCancellation(down.id) { change, delta ->
                 if (delta.x > kotlin.math.abs(delta.y)) change.consume()
             } ?: return@awaitEachGesture
             try {
-                distance.floatValue = (start.position.x - down.position.x).coerceIn(0f, threshold)
+                distance.floatValue = (start.position.x - down.position.x).coerceIn(0f, size.width.toFloat())
                 while (true) {
                     val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
                     if (change.isConsumed) break
                     if (!change.pressed) {
-                        if (distance.floatValue >= threshold && latest.value.playable) {
-                            com.app.shadetube.AppGraph.player.enqueue(listOf(latest.value))
+                        if (distance.floatValue > threshold && latest.value.playable) {
+                            action.value?.invoke() ?: com.app.shadetube.AppGraph.player.enqueue(listOf(latest.value))
                             nav.message(message)
                         }
                         break
                     }
-                    distance.floatValue = (distance.floatValue + change.positionChange().x).coerceIn(0f, threshold)
+                    distance.floatValue = (distance.floatValue + change.positionChange().x).coerceIn(0f, size.width.toFloat())
                     change.consume()
                 }
             } finally { distance.floatValue = 0f }
@@ -288,7 +290,7 @@ fun TrackNumber(number: Int, isCurrent: Boolean = false, isPlaying: Boolean = fa
 
 /**
  * Swipe-to-delete (COMPONENTS: kaydırılan): the row follows the finger right-to-left over an `error` background
- * with a trash icon; past 40 % of the width it slides out (250 ms) and calls [onDelete], otherwise springs back.
+ * with a trash icon; past 20 % of the width it resets and calls [onDelete], otherwise springs back.
  * The caller removes the item (and shows the undo snackbar).
  */
 @Composable
@@ -299,10 +301,8 @@ fun SwipeToDeleteBox(
     content: @Composable () -> Unit,
 ) {
     val x = ShadeTheme.extras
-    val scope = rememberCoroutineScope()
-    val offset = remember { Animatable(0f) }
+    val offset = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     val delete = androidx.compose.runtime.rememberUpdatedState(onDelete)
-    val release = ShadeMotion.orReduced(ShadeMotion.dragRelease<Float>())
     val removeCd = stringResource(R.string.track_remove_cd)
     BoxWithConstraints(
         modifier.semantics {
@@ -320,20 +320,32 @@ fun SwipeToDeleteBox(
             Modifier
                 .offset { IntOffset(offset.value.roundToInt(), 0) }
                 .background(if (offset.value < 0f) x.surface0 else Color.Transparent)
-                .draggable(
-                    enabled = enabled,
-                    orientation = Orientation.Horizontal,
-                    state = rememberDraggableState { d -> scope.launch { offset.snapTo((offset.value + d).coerceIn(-width, 0f)) } },
-                    onDragStopped = { velocity ->
-                        if (-offset.value > width * 0.4f || velocity < -2000f) {
-                            offset.animateTo(-width, tween(ShadeMotion.STANDARD, easing = ShadeMotion.standard))
-                            delete.value()
-                            offset.snapTo(0f)
-                        } else {
-                            offset.animateTo(0f, release)
+                .pointerInput(enabled, width) {
+                    if (!enabled) return@pointerInput
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val start = awaitTouchSlopOrCancellation(down.id) { change, delta ->
+                            if (-delta.x > kotlin.math.abs(delta.y)) change.consume()
+                        } ?: return@awaitEachGesture
+                        var commit = false
+                        try {
+                            offset.value = (start.position.x - down.position.x).coerceIn(-width, 0f)
+                            while (true) {
+                                val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                                if (change.isConsumed) break
+                                if (!change.pressed) {
+                                    commit = -offset.value > width * .20f
+                                    break
+                                }
+                                offset.value = (offset.value + change.positionChange().x).coerceIn(-width, 0f)
+                                change.consume()
+                            }
+                        } finally {
+                            offset.value = 0f
                         }
-                    },
-                ),
+                        if (commit) delete.value()
+                    }
+                },
         ) { content() }
     }
 }

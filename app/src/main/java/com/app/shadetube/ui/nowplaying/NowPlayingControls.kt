@@ -213,7 +213,7 @@ internal fun WrongMatchButton(onClick: () -> Unit) {
 }
 
 @Composable
-internal fun QueueModes(shuffle: SmartShuffle.Mode, repeat: RepeatMode, onShuffle: () -> Unit, onRepeat: () -> Unit) {
+internal fun QueueModes(shuffle: SmartShuffle.Mode, repeat: RepeatMode, onShuffle: () -> Unit, onRepeat: () -> Unit, autoplay: Boolean, toggle: () -> Unit) {
     val live = false
     val on = stringResource(R.string.np_state_on)
     val off = stringResource(R.string.np_state_off)
@@ -232,5 +232,6 @@ internal fun QueueModes(shuffle: SmartShuffle.Mode, repeat: RepeatMode, onShuffl
             repeatIcon, stringResource(if (repeat == RepeatMode.One) R.string.player_repeat_one_cd else R.string.player_repeat_cd),
             repeatState, repeat != RepeatMode.Off, !live, onRepeat,
         )
+        ToggleIcon(R.drawable.ic_autoplay_loop, "Autoplay", if (autoplay) on else off, autoplay, true, toggle)
     }
 }

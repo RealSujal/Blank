@@ -315,8 +315,33 @@ private fun sharedCover(shared: SharedTransitionScope, visibility: AnimatedVisib
 @Composable
 private fun ShellEffects(shell: ShellState) {
     val res = LocalContext.current.resources
+    val player = AppGraph.player
+    var failed by remember { mutableStateOf<com.app.shadetube.playback.PlayerNotice.Error?>(null) }
+    val status by player.status.collectAsStateWithLifecycle()
+    val playing by player.current.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) {
-        AppGraph.player.notices.collect { n -> ShellMessages.notice(res, n)?.let { shell.message(it) } }
+        player.notices.collect { n ->
+            if (n is com.app.shadetube.playback.PlayerNotice.Error &&
+                n.error in listOf(com.app.shadetube.playback.PlaybackError.NoMatch, com.app.shadetube.playback.PlaybackError.PlaybackFailed)) {
+                failed = n
+            } else ShellMessages.notice(res, n)?.let { shell.message(it) }
+        }
+    }
+    failed?.takeIf { it.track?.id == playing?.id && status == com.app.shadetube.playback.Status.Error }?.let { failure ->
+        val reasons = player.failedSources.map { (name, detail) ->
+            val reason = if (name == "YouTube") failure.matchFailure?.let { ShellMessages.matchFailure(res, it) } ?: detail else detail
+            "$name · $reason"
+        }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { failed = null },
+            title = { androidx.compose.material3.Text("Couldn’t play " + playing?.name.orEmpty().ifBlank { "this song" }) },
+            text = { androidx.compose.material3.Text(reasons.joinToString("\n\n").ifBlank { "Playback failed" }) },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = {
+                failed = null
+                if (player.currentTrack?.id == failure.track?.id && player.statusNow == com.app.shadetube.playback.Status.Error) player.play()
+            }) { androidx.compose.material3.Text("Retry") } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { failed = null }) { androidx.compose.material3.Text("Close") } }
+        )
     }
     LaunchedEffect(Unit) {
         ShellRequests.openNowPlaying.collect { if (it) { ShellRequests.openNowPlaying.value = false; if (AppGraph.player.currentTrack != null) shell.openNowPlaying() } }

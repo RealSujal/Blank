@@ -170,7 +170,7 @@ fun ShadeTubeThemeOf(
     val fallback = extras.accentFallback
     val dynamic = if (accentMode == AccentMode.System) dynamicAccentOrNull(darkTheme) else null
     val target = when (accentMode) {
-        AccentMode.Dynamic -> artworkAccent ?: Color(0xff555555)
+        AccentMode.Dynamic -> artworkAccent ?: Color(0xffd6d6d6)
         AccentMode.Fixed -> clampAccent(fixedAccent, darkTheme, fallback)
         AccentMode.System -> clampAccent(dynamic, darkTheme, fallback)
     }
@@ -180,7 +180,7 @@ fun ShadeTubeThemeOf(
         animationSpec = if (reduceMotion) snap() else tween(ShadeMotion.ACCENT_SHIFT, easing = FastOutSlowInEasing),
         label = "accent",
     )
-    val control = if (accentMode == AccentMode.Dynamic) clampAccent(animated, darkTheme, fallback) else animated
+    val control = animated
     val accent = remember(control, extras) { ShadeAccent.from(control, extras.surface1) }
     val scheme = remember(accent, extras) { colorScheme(accent, extras) }
 

@@ -263,6 +263,48 @@ class ExoEngine(
         report(EngineState.Loading, source.tag)
     }
 
+    private var staging = false
+
+    override suspend fun handoff(source: EngineSource, eligible: () -> Boolean): Boolean {
+        if (fading != null || staging || !active.exo.isPlaying) return false
+        val incoming = other
+        val candidate = incoming.exo
+        staging = true
+        try {
+            registerGain(source, null)
+            candidate.volume = 0f
+            candidate.playWhenReady = false
+            candidate.playbackParameters = active.exo.playbackParameters
+            candidate.setMediaSource(mediaSourceFor(source, null), positionMs())
+            candidate.prepare()
+            val aligned = kotlinx.coroutines.withTimeoutOrNull(3200L) {
+                while (eligible() && candidate.playerError == null && active.exo.isPlaying) {
+                    if (candidate.playbackState == ExoPlayerApi.STATE_READY) {
+                        val now = positionMs()
+                        if (kotlin.math.abs(candidate.currentPosition - now) > 65L) {
+                            candidate.seekTo(now + 25L)
+                        } else if (!candidate.playWhenReady) candidate.play()
+                        else if (candidate.isPlaying && candidate.bufferedPosition - now > 250)
+                            return@withTimeoutOrNull true
+                    }
+                    kotlinx.coroutines.delay(20)
+                }
+                false
+            }
+            if (aligned != true || !eligible()) return false
+            preloaded = source
+            startMix(90L, false, upgrade = true)
+            return true
+        } finally {
+            staging = false
+            if (incoming !== active && preloaded == null) {
+                incoming.clear()
+                dsp.samplers.remove(source.tag)
+                dsp.gains.remove(source.tag)
+            }
+        }
+    }
+
     override fun preload(source: EngineSource) {
         ensureDecks()
         if (curTag == 0L || source.live) return
@@ -499,7 +541,7 @@ class ExoEngine(
         startMix(decision.lengthMs, decision.silentEnd)
     }
 
-    private fun startMix(lengthMs: Long, silentEnd: Boolean) {
+    private fun startMix(lengthMs: Long, silentEnd: Boolean, upgrade: Boolean = false) {
         val next = preloaded ?: return
         val outgoing = active
         val finished = curTag
@@ -518,7 +560,7 @@ class ExoEngine(
         active.exo.volume = 0f
         active.exo.playWhenReady = true
         Log.d("audio", "crossfade $finished -> ${next.tag} over $lengthMs ms${if (silentEnd) " (silent ending)" else ""}")
-        listener?.onEngineEnded(finished, next.tag)
+        if (!upgrade) listener?.onEngineEnded(finished, next.tag)
         reportActiveState()
         scheduleCrossfadeTick()
     }
@@ -692,6 +734,7 @@ class ExoEngine(
         }
 
         override fun onPlayerError(error: PlaybackException) {
+            if (staging && deck !== active) return
             val tag = tagOfError(deck, error)
             val local = (if (tag == preloaded?.tag) preloaded else curSource)?.kind == EngineSource.Kind.Local
             val kind = classify(error, local)

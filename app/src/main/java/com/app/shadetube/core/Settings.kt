@@ -94,6 +94,9 @@ data class Settings(
     /** Backup audio source when YouTube fails: "off" | "piped" | "invidious". */
     val altSource: String = "off",
     val altSourceInstance: String = "",
+    val youtubeEnabled: Boolean = true,
+    val youtubePosition: Int = Int.MAX_VALUE,
+    val jioPosition: Int = Int.MAX_VALUE,
     val jioSaavn: Boolean = true,
     val audioSources: List<AudioSource> = emptyList(),
     /** Local music folders (Android: SAF tree URIs or absolute paths). */
@@ -145,6 +148,9 @@ data class Settings(
         "enhancedCollections" to enhancedCollections,
         "altSource" to altSource,
         "altSourceInstance" to altSourceInstance,
+        "youtubeEnabled" to youtubeEnabled,
+        "youtubePosition" to youtubePosition,
+        "jioPosition" to jioPosition,
         "jioSaavn" to jioSaavn,
         "audioSources" to audioSources.map { it.json() },
         "sourceOrderVersion" to 1,
@@ -212,6 +218,9 @@ data class Settings(
                 enhancedCollections = j.strings("enhancedCollections"),
                 altSource = j.str("altSource", d.altSource),
                 altSourceInstance = j.str("altSourceInstance", d.altSourceInstance),
+                youtubeEnabled = j.bool("youtubeEnabled", true),
+                youtubePosition = j.int("youtubePosition", Int.MAX_VALUE),
+                jioPosition = j.int("jioPosition", Int.MAX_VALUE),
                 jioSaavn = j.bool("jioSaavn", true),
                 audioSources = j["audioSources"].arr.map {
                     AudioSource(it.str("secret"), it.str("name"), it.str("version"), it.bool("enabled", true), it.str("tier", "auto"), it.bool("tidalRelay", false), it.bool("strictFlac", false))

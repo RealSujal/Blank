@@ -28,6 +28,15 @@ import kotlin.random.Random
  * range helpers. (ReplayGain tag parsing lives in localfiles; time stretch and output devices are ExoPlayer's.)
  */
 class AudioDspTest {
+    @org.junit.Test fun continuousStreamAndResumeBoundaries() {
+        val end = 4200000L
+        org.junit.Assert.assertEquals(end, GoogleVideoDataSource.responseEnd(200, null, 0, end))
+        org.junit.Assert.assertEquals(1048576L, GoogleVideoDataSource.responseEnd(206, "bytes 0-1048575/4200000", 0, end))
+        org.junit.Assert.assertEquals(end, GoogleVideoDataSource.responseEnd(206, "bytes 1048576-4199999/4200000", 1048576, end))
+        org.junit.Assert.assertNull(GoogleVideoDataSource.responseEnd(200, null, 1048576, end))
+        org.junit.Assert.assertNull(GoogleVideoDataSource.responseEnd(206, "bytes 0-100/4200000", 1048576, end))
+    }
+
     private fun approx(a: Double, b: Double, tol: Double) = abs(a - b) <= tol
 
     /** RMS in dB of a stereo buffer after skipping the first [skip] frames (filter settling). */

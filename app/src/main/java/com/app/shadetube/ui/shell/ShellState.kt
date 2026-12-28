@@ -190,12 +190,14 @@ class ShellState(
         snackJob?.cancel()
         snackbar.currentSnackbarData?.dismiss()
         snackJob = scope.launch {
-            val r = snackbar.showSnackbar(
+            val r = kotlinx.coroutines.withTimeoutOrNull(if (actionLabel != null) 2600L else 4000L) {
+                snackbar.showSnackbar(
                 message = text,
                 actionLabel = actionLabel,
                 withDismissAction = false,
                 duration = if (actionLabel != null) SnackbarDuration.Long else SnackbarDuration.Short,
             )
+            }
             if (r == SnackbarResult.ActionPerformed) onAction?.invoke()
         }
     }
