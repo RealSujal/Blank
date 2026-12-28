@@ -68,7 +68,7 @@ import com.app.shadetube.library.ArtistHeroInfo
 import com.app.shadetube.library.ArtistSection
 import com.app.shadetube.library.Card
 import com.app.shadetube.library.LibraryBrowser
-import com.app.shadetube.library.compactCount
+import com.app.shadetube.library.listenTotal
 import com.app.shadetube.ui.components.Artwork
 import com.app.shadetube.ui.components.ArtworkKind
 import com.app.shadetube.ui.components.CoverStripSkeleton
@@ -91,7 +91,6 @@ import com.app.shadetube.ui.components.TrackRow
 import com.app.shadetube.ui.components.urlFor
 import com.app.shadetube.ui.home.CardStrip
 import com.app.shadetube.ui.home.NowPlayingState
-import com.app.shadetube.ui.home.compactCountText
 import com.app.shadetube.ui.home.uiLocale
 import com.app.shadetube.ui.nav.LocalNavigator
 import com.app.shadetube.ui.nav.TrackMenuContext
@@ -305,7 +304,7 @@ fun ArtistContent(
                         SectionHeader("About ${artist.name}", Modifier.padding(top = 24.dp))
                         val info = listOf(artist.type, artist.country, artist.beginYear, artist.disambiguation,
                             artist.tags.joinToString(", "), state.page.biography,
-                            if (artist.listenCount > 0) "${artist.listenCount} " +
+                            if (artist.listenCount > 0) "${listenTotal(artist.listenCount)} " +
                                 if (artist.id.startsWith("spotify:")) "monthly listeners" else "listens" else ""
                         ).filter { it.isNotBlank() }
                         var expanded by rememberSaveable(artist.id) { mutableStateOf(false) }
@@ -338,7 +337,7 @@ fun ArtistContent(
 @Composable
 private fun popularSubtitle(t: Track): String {
     val plays = if (t.listenCount > 0) {
-        stringResource(R.string.artist_plays, compactCountText(compactCount(t.listenCount, uiLocale())))
+        stringResource(R.string.artist_plays, listenTotal(t.listenCount))
     } else {
         ""
     }
@@ -375,7 +374,7 @@ private fun ArtistHero(page: ArtistPage, hero: ArtistHeroInfo) {
         if (hero.beginYear.isNotEmpty()) add(hero.beginYear)
         if (hero.firstTag.isNotEmpty()) add(hero.firstTag)
         when {
-            hero.listenCount > 0 -> add(stringResource(R.string.artist_listens, compactCountText(compactCount(hero.listenCount, locale))))
+            hero.listenCount > 0 -> add(stringResource(R.string.artist_listens, listenTotal(hero.listenCount)))
             hero.disambiguation.isNotEmpty() -> add(hero.disambiguation)
         }
     }.joinToString(" · ").uppercase(locale)

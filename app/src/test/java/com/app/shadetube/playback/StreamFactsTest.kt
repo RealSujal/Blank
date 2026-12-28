@@ -4,6 +4,30 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class StreamFactsTest {
+    @Test fun flacStatsUseEncodedBytes() {
+        val flac = StreamFacts("FLAC", 44100, 16, 2, null)
+        assertEquals("FLAC · 16-bit · 44.1 kHz · 900 kbps · Stereo", flac.withEncodedSize(22500000, 200000).statsLabel())
+        assertNull(flac.withEncodedSize(1000, 0).bitrate)
+        val opus = StreamFacts("Opus", 48000, null, 2, 150000)
+        assertEquals("Opus · 48.0 kHz · 150 kbps · Stereo", opus.withEncodedSize(100, 100).statsLabel())
+        assertEquals(160000, opus.copy(bitrate = null).withEncodedSize(1800000, 90000).bitrate)
+        assertEquals(128000, opus.copy(codec = "AAC", bitrate = null).withEncodedSize(1440000, 90000).bitrate)
+        assertEquals(760000, flac.copy(bitrate = 760000).withEncodedSize(100, 100).bitrate)
+    }
+
+    @Test fun compactListens() {
+        assertEquals("999", com.app.shadetube.library.listenTotal(999))
+        assertEquals("100k", com.app.shadetube.library.listenTotal(100000))
+        assertEquals("1.1M", com.app.shadetube.library.listenTotal(1100000))
+        assertEquals("1B", com.app.shadetube.library.listenTotal(999999999))
+    }
+
+    @Test fun statsPreferencePersists() {
+        assertFalse(com.app.shadetube.core.Settings().statsForNerds)
+        val saved = com.app.shadetube.core.Settings(statsForNerds = true).toJson()
+        assertTrue(com.app.shadetube.core.Settings.fromJson(saved).statsForNerds)
+    }
+
     @Test fun badgeRequiresVerifiedLosslessFormat() {
         for (codec in listOf("AAC", "Opus", "Unknown"))
             assertNull(StreamFacts(codec, 96000, 24, 2, null).badge)

@@ -361,3 +361,18 @@ internal fun RadioGroup(options: List<Pair<String, String?>>, selected: Int, onS
         }
     }
 }
+
+@Composable
+internal fun MiscellaneousSection(vm: SettingsViewModel, contentPadding: PaddingValues) {
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    SettingsScaffold("Miscellaneous", contentPadding) {
+        item {
+            SettingsGroupHeader("Now Playing")
+            SettingsCard(padding = 0.dp) {
+                SettingsSwitchRow("Stats for nerds", settings.statsForNerds,
+                    { enabled -> vm.change { it.copy(statsForNerds = enabled) } },
+                    subtitle = "Show audio format, sample rate, bitrate and channels on the artwork")
+            }
+        }
+    }
+}

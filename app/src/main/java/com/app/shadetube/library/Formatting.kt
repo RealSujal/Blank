@@ -103,3 +103,16 @@ object WebLinks {
     /** MusicBrainz recordings only (an id without ':'); "" otherwise. */
     fun recording(id: String): String = if (id.isNotEmpty() && ':' !in id) "https://musicbrainz.org/recording/$id" else ""
 }
+
+/** Compact listen totals with a stable decimal point regardless of device locale. */
+fun listenTotal(count: Long): String {
+    if (count < 1000) return count.toString()
+    var value = count.toDouble()
+    var scale = 0
+    val suffix = listOf("", "k", "M", "B", "T")
+    while (value >= 999.95 && scale < suffix.lastIndex) {
+        value /= 1000
+        scale++
+    }
+    return String.format(Locale.ROOT, "%.1f", value).removeSuffix(".0") + suffix[scale]
+}

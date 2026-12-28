@@ -134,7 +134,7 @@ fun ShadeSwitch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifie
         colors = SwitchDefaults.colors(
             checkedTrackColor = accent.accent, checkedThumbColor = accent.onAccent, checkedBorderColor = accent.accent,
             checkedIconColor = accent.accent,
-            uncheckedTrackColor = x.surface3, uncheckedThumbColor = x.text3, uncheckedBorderColor = x.outline,
+            uncheckedTrackColor = x.surface3, uncheckedThumbColor = x.text2, uncheckedBorderColor = x.text3,
             uncheckedIconColor = x.surface3,
             disabledCheckedTrackColor = x.surface3, disabledCheckedThumbColor = x.text3,
             disabledUncheckedTrackColor = x.surface2, disabledUncheckedThumbColor = x.text3,

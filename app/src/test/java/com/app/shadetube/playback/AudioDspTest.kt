@@ -245,5 +245,8 @@ class AudioDspTest {
         assertEquals(77L, GoogleVideoDataSource.contentLengthFromUrl("https://h/p?clen=77"))
         assertEquals(-1L, GoogleVideoDataSource.contentLengthFromUrl("https://h/p?id=1"))
         assertEquals(1L shl 20, GoogleVideoDataSource.CHUNK)
+        org.junit.Assert.assertNull(GoogleVideoDataSource.requestRange(0, 4200000, 4200000))
+        assertEquals("bytes=1048576-4199999", GoogleVideoDataSource.requestRange(1048576, 4200000, 4200000))
+        assertEquals("bytes=0-41", GoogleVideoDataSource.requestRange(0, 42, 4200000))
     }
 }

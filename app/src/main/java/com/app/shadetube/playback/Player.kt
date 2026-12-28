@@ -186,7 +186,8 @@ class Player(
     private var automaticUpgrade = true
     internal var initialLookup: (suspend (String, Track, String) -> DirectStream?)? = null
     internal var findUpgrade: suspend (Track, AudioQuality, String) -> AudioAddon.Hit? =
-        { track, quality, base -> AudioAddon.upgrade(AudioAddon.sources(settings(), track), track, quality, base) }
+        { track, quality, base -> AudioAddon.upgrade(AudioAddon.sources(settings(), track), track, quality, base,
+            report = { if (q.current?.id == track.id) { sourceFailure(it); notifyChanged() } }) }
     private var match: Match? = null
     private var stream: ResolvedStream? = null
 
@@ -364,7 +365,12 @@ class Player(
     private fun refreshFormat() {
         _facts.value = if (currentTag != 0L && currentTag == engine.currentTag &&
             (statusValue == Status.Playing || statusValue == Status.Paused)
-        ) engine.inputFormat() else null
+        ) engine.inputFormat()?.let { facts ->
+            val kbps = stream?.bitrateKbps ?: 0
+            if (facts.bitrate == null && activeAddon == null && !currentLocal && !direct && !live && kbps in 1..10000)
+                facts.copy(bitrate = kbps * 1000)
+            else facts
+        } else null
     }
     val speed: StateFlow<Float> = _speed.asStateFlow()
     val volume: StateFlow<Float> = _volume.asStateFlow()
@@ -484,7 +490,8 @@ class Player(
             source = stream?.source.orEmpty(),
             addonName = activeAddon?.addonName.orEmpty(),
             requestedTier = activeAddon?.requestedTier.orEmpty(),
-            fallback = fallbackReason,
+            fallback = sourceFailures.filterKeys { it != activeAddon?.addonName && it != "YouTube" }
+                .entries.joinToString("\n") { (name, cause) -> "$name: $cause" }.ifBlank { fallbackReason },
             local = currentLocal,
             live = live,
             direct = direct,
@@ -1004,6 +1011,7 @@ class Player(
             currentTag = p.tag
             currentLocal = p.source.kind == EngineSource.Kind.Local
             activeAddon = p.source.takeIf { it.isAddon }
+            sourceFailures.clear()
             fallbackReason = ""
             live = false
             direct = false
@@ -1128,7 +1136,7 @@ class Player(
 
         val quality = requested ?: qualityProvider.quality()
         // When a fresh WebM URL also failed, try the AAC representation for this song only.
-        val webm = allowWebm && !retryAac && quality == AudioQuality.Normal && !(bypassStreamCache && retries > 0)
+        val webm = allowWebm && !retryAac && retries == 0
         val low = quality == AudioQuality.Normal
         resolveJob = scope.launch {
             suspend fun youtube(): Result<Resolved> {
@@ -1292,7 +1300,7 @@ class Player(
         val tag = ++tagCounter
         prefetchTag = tag
         prefetchJob?.cancel()
-        val webm = allowWebm && quality == AudioQuality.Normal
+        val webm = allowWebm
         val low = quality == AudioQuality.Normal
         // Tied to the track it was issued for: any track change or slot move meanwhile rejects the result.
         val forTag = currentTag
@@ -1311,7 +1319,7 @@ class Player(
         }
         prefetchJob = scope.launch {
             val beforeYoutube = AudioAddon.ordered(s).takeWhile { !it.enabled || it.secret != AudioAddon.YOUTUBE }
-            val candidates = AudioAddon.sources(s, track).filter { it in beforeYoutube }
+            val candidates = AudioAddon.sources(s, track).filter { !it.isMuzo && it in beforeYoutube }
             val hit = if (track.id == preloadFailed) null else AudioAddon.first(candidates, track, quality)
             val r = if (hit != null || !s.youtubeEnabled) null else try {
                 withContext(lowDispatcher) { resolver.resolve(track, webm, low) }
@@ -1402,6 +1410,7 @@ class Player(
             currentTag = next
             currentLocal = p.source.kind == EngineSource.Kind.Local
             activeAddon = p.source.takeIf { it.isAddon }
+            sourceFailures.clear()
             fallbackReason = ""
             match = p.resolved?.match
             stream = p.resolved?.stream

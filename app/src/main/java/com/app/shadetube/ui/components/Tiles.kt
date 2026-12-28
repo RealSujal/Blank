@@ -91,6 +91,7 @@ fun RecentTile(
     modifier: Modifier = Modifier,
     kind: ArtworkKind = ArtworkKind.Album,
     isPlaying: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val x = ShadeTheme.extras
     Row(
@@ -98,7 +99,7 @@ fun RecentTile(
             .heightIn(min = 56.dp)
             .clip(RoundedCornerShape(2.dp))
             .border(1.dp, x.outlineVariant, RoundedCornerShape(2.dp))
-            .clickable(role = Role.Button, onClick = onClick)
+            .combinedClickable(role = Role.Button, onLongClick = onLongClick, onClick = onClick)
             .padding(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

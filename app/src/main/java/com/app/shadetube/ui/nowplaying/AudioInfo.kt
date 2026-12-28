@@ -108,7 +108,7 @@ internal fun AudioInfoButton(facts: StreamFacts?, source: CurrentSource, modifie
                 track?.let { song ->
                     Text(song.name)
                     Text(song.artistLine, color = Color.LightGray)
-                    if (song.listenCount > 0) InfoLine("Listens", song.listenCount.toString())
+                    if (song.listenCount > 0) InfoLine("Listens", com.app.shadetube.library.listenTotal(song.listenCount))
                     if (song.album.name.isNotBlank()) InfoLine("Album", song.album.name)
                     if (song.album.releaseDate.isNotBlank()) InfoLine("Release date", song.album.releaseDate)
                     if (song.trackNumber > 0) InfoLine("Track", song.trackNumber.toString())
@@ -117,7 +117,7 @@ internal fun AudioInfoButton(facts: StreamFacts?, source: CurrentSource, modifie
                     InfoLine("Explicit", if (song.explicitContent) "Yes" else "No")
                 }
                 InfoLine("Source", provider)
-                if (provider == "YouTube" && source.fallback.isNotEmpty()) InfoLine("Fallback", source.fallback)
+                if (source.fallback.isNotEmpty() && !source.local) InfoLine("Fallback", source.fallback)
                 if (source.requestedTier.isNotBlank()) InfoLine("Requested", source.requestedTier.replaceFirstChar { it.uppercase() })
                 InfoLine("Codec", facts?.codec ?: "Unknown")
                 InfoLine("Bit depth", facts?.bits?.let { "$it-bit" }
