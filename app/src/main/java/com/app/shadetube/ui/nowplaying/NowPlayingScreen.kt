@@ -179,7 +179,7 @@ fun NowPlayingScreen(panel: NowPlayingPanel, panelRequest: Int, onClose: () -> U
             NowPlayingPanel.None -> {}
             NowPlayingPanel.Queue -> { tab = 0; if (!twoPane) sheet.expand() }
             NowPlayingPanel.Lyrics -> { tab = 1; if (!twoPane) sheet.expand() }
-            NowPlayingPanel.Related -> { tab = 2; if (!twoPane) sheet.expand() }
+            NowPlayingPanel.Related -> { tab = 0; if (!twoPane) sheet.expand() }
             NowPlayingPanel.Karaoke -> karaoke = true
         }
     }
@@ -349,7 +349,6 @@ fun NowPlayingScreen(panel: NowPlayingPanel, panelRequest: Int, onClose: () -> U
                     options = listOf(
                         stringResource(R.string.player_tab_queue),
                         stringResource(R.string.player_tab_lyrics),
-                        stringResource(R.string.player_tab_related),
                     ),
                     selectedIndex = tab,
                     onSelect = { i ->
@@ -364,8 +363,7 @@ fun NowPlayingScreen(panel: NowPlayingPanel, panelRequest: Int, onClose: () -> U
                     val bottomPad = navBottom + 12.dp
                     when (tab) {
                         0 -> QueuePanel(sheet.nestedScroll, bottomPad)
-                        1 -> LyricsPanel(lyricsVm, sheet.nestedScroll, bottomPad, onKaraoke = { karaoke = true })
-                        else -> RelatedPanel(sheet.nestedScroll, bottomPad, onClose)
+                        else -> LyricsPanel(lyricsVm, sheet.nestedScroll, bottomPad, onKaraoke = { karaoke = true })
                     }
                 }
             }
@@ -434,7 +432,6 @@ private fun TwoPaneNowPlaying(
                     options = listOf(
                         stringResource(R.string.player_tab_queue),
                         stringResource(R.string.player_tab_lyrics),
-                        stringResource(R.string.player_tab_related),
                     ),
                     selectedIndex = tab,
                     onSelect = onTab,
@@ -444,8 +441,7 @@ private fun TwoPaneNowPlaying(
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     when (tab) {
                         0 -> QueuePanel(noNested, 12.dp)
-                        1 -> LyricsPanel(lyricsVm, noNested, 12.dp, onKaraoke = onKaraoke)
-                        else -> RelatedPanel(noNested, 12.dp, onClose)
+                        else -> LyricsPanel(lyricsVm, noNested, 12.dp, onKaraoke = onKaraoke)
                     }
                 }
             }
@@ -743,12 +739,22 @@ private fun FullPlayer(
             ) { controls() }
         }
     } else {
+        val compact = if (!immersive && openLyrics != null && kind == ItemKind.Song) {
+            val lyricsVm: LyricsViewModel = viewModel()
+            val lyricsState by lyricsVm.state.collectAsStateWithLifecycle()
+            when (val state = lyricsState) {
+                LyricsUi.Loading -> false
+                is LyricsUi.Loaded -> state.trackId == t.id && (!state.lyrics.synced || state.lyrics.lines.isEmpty())
+                else -> true
+            }
+        } else false
+        val inset by androidx.compose.animation.core.animateDpAsState(if (compact) 16.dp else 0.dp, label = "Lyrics spacing")
         Column(modifier) {
             Spacer(Modifier.height(12.dp))
             if (immersive) Spacer(Modifier.weight(1f)) else androidx.compose.foundation.layout.BoxWithConstraints(
                 Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp)
             ) {
-                cover(Modifier.fillMaxSize())
+                cover(Modifier.fillMaxSize().padding(top = inset.coerceAtMost((maxHeight - maxWidth).coerceAtLeast(0.dp))))
                 if (openLyrics != null && kind == ItemKind.Song && maxHeight >= maxWidth + 52.dp) {
                     Box(Modifier.align(Alignment.BottomCenter).height((maxHeight - maxWidth).coerceAtMost(74.dp))) {
                         LyricPeek(t.id, openLyrics)
@@ -757,6 +763,7 @@ private fun FullPlayer(
             }
             Spacer(Modifier.height(16.dp))
             controls()
+            Spacer(Modifier.height(inset))
         }
     }
     if (speedSheet) SpeedSheet { speedSheet = false }

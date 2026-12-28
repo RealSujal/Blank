@@ -1,6 +1,12 @@
 package com.app.shadetube.ui.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.res.painterResource
+import kotlin.math.roundToInt
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -105,6 +111,17 @@ internal fun AddonsSection(vm: SettingsViewModel, contentPadding: PaddingValues)
         SettingsStore.update { it.copy(audioSources = list) }
         AppGraph.player.sourcesChanged()
     }
+    val ordered = AudioAddon.ordered(settings)
+    fun applyOrder(rows: List<AudioSource>) {
+        SettingsStore.update { old -> old.copy(
+            audioSources = rows.filter { it.secret != AudioAddon.JIO && it.secret != AudioAddon.YOUTUBE },
+            jioSaavn = rows.first { it.secret == AudioAddon.JIO }.enabled,
+            youtubeEnabled = rows.first { it.secret == AudioAddon.YOUTUBE }.enabled,
+            jioPosition = rows.indexOfFirst { it.secret == AudioAddon.JIO },
+            youtubePosition = rows.indexOfFirst { it.secret == AudioAddon.YOUTUBE }
+        ) }
+        AppGraph.player.sourcesChanged()
+    }
     fun replace(i: Int, source: AudioSource) = save(sources.toMutableList().apply { set(i, source) })
     fun move(i: Int, to: Int) {
         if (to in sources.indices && i != to) save(sources.toMutableList().apply { add(to, removeAt(i)) })
@@ -156,7 +173,10 @@ internal fun AddonsSection(vm: SettingsViewModel, contentPadding: PaddingValues)
                             SettingsDivider()
                             SettingsRow("High · AAC", subtitle = "320 kbps preferred, then 160 kbps when available")
                         }
-                        else -> SettingsRow("Final fallback", subtitle = "Always available when earlier sources cannot play a track")
+                        else -> SettingsSwitchRow("Enabled", settings.youtubeEnabled, { enabled ->
+                            SettingsStore.update { it.copy(youtubeEnabled = enabled) }
+                            AppGraph.player.sourcesChanged()
+                        })
                     }
                     SettingsDivider()
                     SettingsRow("Playback quality", subtitle = "Wi-Fi and mobile data", chevron = true,
@@ -168,7 +188,7 @@ internal fun AddonsSection(vm: SettingsViewModel, contentPadding: PaddingValues)
                         selected?.tidalRelay == true || builtIn == "Tidal" -> "Use your own compatible Tidal relay. It receives song and artist searches and returns direct stream links. Lossless depends on the relay and recording. Blank does not include a Tidal account."
                         selected != null -> "This add-on receives song and artist searches. Blank checks the version and duration before requesting a stream."
                         detail == "JioSaavn" -> "Spotify tracks are matched through saavn.sumit.co. Audio comes from aac.saavncdn.com. Normal skips this source."
-                        else -> "YouTube is tried last. High prefers AAC and Normal prefers Opus. Neither is lossless."
+                        else -> "YouTube follows your play order. High prefers AAC and Normal prefers Opus. Neither is lossless."
                     }, color = com.app.shadetube.ui.theme.ShadeTheme.extras.text2)
                 }
                 if (message.isNotEmpty()) SettingsNote(message)
@@ -187,26 +207,49 @@ internal fun AddonsSection(vm: SettingsViewModel, contentPadding: PaddingValues)
     } else SettingsScaffold("Add-ons", contentPadding) {
         item {
             SettingsGroupHeader("Play order")
-            if (message.isNotEmpty()) Text(message, Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+            if (message.isNotEmpty()) Text(message, Modifier.padding(horizontal = 20.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.onSurface)
             SettingsCard(padding = 0.dp) {
                 if (tidal < 0) {
                     SettingsRow("Tidal", chevron = true, onClick = { builtIn = "Tidal" })
                     SettingsDivider()
                 }
-                sources.forEachIndexed { i, source ->
-                    SettingsRow(if (source.tidalRelay) "Tidal" else source.name, chevron = true, onClick = { menu = i })
-                    SettingsDivider()
+                ordered.forEachIndexed { i, source ->
+                    key(source.secret) {
+                        if (i > 0) SettingsDivider()
+                        var dy by remember { mutableFloatStateOf(0f) }
+                        val label = if (source.tidalRelay) "Tidal" else source.name
+                        Row(Modifier.fillMaxWidth().height(64.dp).zIndex(if (dy == 0f) 0f else 1f)
+                            .graphicsLayer { translationY = dy }
+                            .background(MaterialTheme.colorScheme.surface).padding(start = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text(label, Modifier.weight(1f).clickable {
+                                val index = sources.indexOf(source)
+                                if (index >= 0) menu = index else builtIn = label
+                            }.padding(vertical = 14.dp), color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Switch(source.enabled, { enabled ->
+                                applyOrder(ordered.toMutableList().apply { set(i, source.copy(enabled = enabled)) })
+                            }, enabled = !busy)
+                            Icon(painterResource(R.drawable.ic_drag_handle), "Reorder $label",
+                                Modifier.size(52.dp).pointerInput(ordered, busy) {
+                                    if (!busy) detectVerticalDragGestures(
+                                        onDragCancel = { dy = 0f },
+                                        onDragEnd = {
+                                            val to = (i + (dy / 65.dp.toPx()).roundToInt()).coerceIn(ordered.indices)
+                                            dy = 0f
+                                            if (to != i) applyOrder(ordered.toMutableList().apply { add(to, removeAt(i)) })
+                                        }
+                                    ) { change, delta -> change.consume(); dy += delta }
+                                }.padding(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                 }
-                SettingsRow("JioSaavn", chevron = true, onClick = { builtIn = "JioSaavn" })
-                SettingsDivider()
-                SettingsRow("YouTube", chevron = true, onClick = { builtIn = "YouTube" })
             }
             SettingsGroupHeader("Get add-ons")
             SettingsCard(padding = 0.dp) {
                 SettingsRow("Add from a link", icon = R.drawable.ic_link, subtitle = "Paste a manifest URL",
                     chevron = true, enabled = !busy, onClick = { edit = -1 })
             }
-            Text("Enabled add-ons are tried first. YouTube is the final fallback.",
+            Text("Drag to change play order. Disabled sources are skipped.",
                 Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
         }
     }

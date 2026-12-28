@@ -143,7 +143,7 @@
     <string name="player_share">Share</string>
     <string name="player_tab_queue">Up next</string>
     <string name="player_tab_lyrics">Lyrics</string>
-    <string name="player_tab_related">Related</string>
+    <string name="player_tab_related">Autoplay</string>
     <string name="player_buffering">Buffering…</string>
 
     <!-- Lyrics -->

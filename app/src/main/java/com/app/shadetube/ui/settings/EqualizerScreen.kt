@@ -1,6 +1,12 @@
 package com.app.shadetube.ui.settings
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -48,15 +54,25 @@ import com.app.shadetube.playback.dsp.EQ_BANDS
 import com.app.shadetube.playback.dsp.EQ_FREQUENCIES
 import com.app.shadetube.playback.dsp.EQ_MAX_GAIN_DB
 import com.app.shadetube.playback.dsp.EqMath
-import com.app.shadetube.ui.components.ShadeFilterChip
 import com.app.shadetube.ui.components.ShadeTextButton
 import com.app.shadetube.ui.theme.ShadeMono
 import com.app.shadetube.ui.theme.ShadeTheme
 import com.app.shadetube.ui.theme.ShadeTubeThemeOf
 import java.util.Locale
 import kotlin.math.abs
-import kotlin.math.ln
 import kotlin.math.roundToInt
+
+private val coral = Color(0xffff756e)
+private val panel = Color(0xff131315)
+private val muted = Color(0xffaba7aa)
+
+@Composable
+private fun PresetPill(label: String, selected: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(50)
+    Text(label, Modifier.clip(shape).background(if (selected) Color(0xff28282b) else Color.Transparent)
+        .border(1.dp, Color(0xff424144), shape).clickable(onClick = onClick)
+        .padding(horizontal = 13.dp, vertical = 6.dp), color = Color.White, fontSize = 14.sp)
+}
 
 private const val CUSTOM = "custom"
 
@@ -129,36 +145,34 @@ fun EqualizerScreen(contentPadding: PaddingValues) {
                 )
             }
         }
-        item(key = "g_presets") { SettingsGroupHeader(stringResource(R.string.eq_presets)) }
+        item(key = "g_presets") {
+            Text(stringResource(R.string.eq_presets).uppercase(), Modifier.padding(start = 16.dp, top = 20.dp, bottom = 10.dp),
+                color = x.text2, fontSize = 12.sp, letterSpacing = 1.sp)
+        }
         item(key = "presets") {
-            SettingsCard(padding = 0.dp) {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 20.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    if (s.eqPreset == CUSTOM) item(key = CUSTOM) {
-                        ShadeFilterChip(stringResource(R.string.eq_preset_custom), selected = true, onClick = {})
-                    }
-                    items(EqMath.presets, key = { it.id }) { p ->
-                        ShadeFilterChip(
-                            eqPresetName(p.id), selected = s.eqPreset == p.id,
-                            onClick = { vm.change { it.copy(eqPreset = p.id, eqGains = p.gainsDb, eqEnabled = true) } },
-                        )
+            val first = listOf("flat", "bass", "bass-cut", "treble", "vocal", "hiphop", "electronic")
+            LazyRow(Modifier.background(Color(0xff09090b)), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (s.eqPreset == CUSTOM) item(key = CUSTOM) { PresetPill(stringResource(R.string.eq_preset_custom), true) {} }
+                items(EqMath.presets.sortedBy { first.indexOf(it.id).takeIf { i -> i >= 0 } ?: 99 }, key = { it.id }) { p ->
+                    PresetPill(eqPresetName(p.id), s.eqPreset == p.id) {
+                        vm.change { it.copy(eqPreset = p.id, eqGains = p.gainsDb, eqEnabled = true) }
                     }
                 }
             }
         }
         item(key = "curve") {
-            SettingsCard(padding = 0.dp) {
-                Spacer(Modifier.height(24.dp))
-                Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp), verticalAlignment = Alignment.Top) {
+            val shape = RoundedCornerShape(14.dp)
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 14.dp).clip(shape)
+                .background(panel).border(1.dp, Color(0xff323235), shape).padding(6.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                     EqCurve(
                         gains = gains,
                         enabled = s.eqEnabled,
                         onBandChange = ::setBand,
                         modifier = Modifier.weight(1f),
                     )
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.padding(top = 12.dp).width(1.dp).height(202.dp).background(Color(0xff303033)))
                     PreampSlider(
                         valueDb = s.eqPreampDb,
                         enabled = s.eqEnabled,
@@ -168,17 +182,15 @@ fun EqualizerScreen(contentPadding: PaddingValues) {
             }
         }
         item(key = "note") {
-            Spacer(Modifier.height(16.dp))
-            SettingsNote(stringResource(R.string.settings_eq_note))
+            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("ⓘ", color = x.text2, fontSize = 16.sp)
+                Text(stringResource(R.string.settings_eq_note), color = x.text2, fontSize = 12.sp, lineHeight = 16.sp)
+            }
         }
     }
 }
 
-/**
- * The 10-band curve (README › Ekolayzer eğrisi): 240 high plot + band labels (mono 10) and values (mono 11) below.
- * Catmull-Rom through the band handles → cubicTo, accent @18 % fill below, 2dp accent line, 20dp handles (48 hit
- * area through nearest-band capture); the combined filter response is drawn thin behind it. -12..+12 dB.
- */
+/** Ten draggable bands with a smoothed curve through their gain values. */
 @Composable
 internal fun EqCurve(
     gains: List<Float>,
@@ -186,34 +198,24 @@ internal fun EqCurve(
     onBandChange: (Int, Float) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val accent = ShadeTheme.accent
     val x = ShadeTheme.extras
     val measurer = rememberTextMeasurer()
     val current by rememberUpdatedState(gains)
     val onChange by rememberUpdatedState(onBandChange)
     var active by remember { mutableIntStateOf(-1) }
-    val lineColor = if (enabled) accent.accent else x.text3
-    val fillColor = lineColor.copy(alpha = 0.18f)
-    val labelStyle = TextStyle(fontFamily = ShadeMono.small.fontFamily, fontSize = 10.sp, color = x.text3)
-    val valueStyle = TextStyle(fontFamily = ShadeMono.small.fontFamily, fontSize = 11.sp, color = x.text2)
-    val response = remember(gains) {
-        val n = 64
-        val lo = ln(EQ_FREQUENCIES.first().toDouble())
-        val hi = ln(EQ_FREQUENCIES.last().toDouble())
-        List(n) { k ->
-            val f = kotlin.math.exp(lo + (hi - lo) * k / (n - 1))
-            EqMath.responseDb(gains, f).toFloat()
-        }
-    }
+    val lineColor = if (enabled) coral else muted
+    val fillColor = Brush.verticalGradient(listOf(lineColor.copy(alpha = .42f), Color.Transparent), endY = with(androidx.compose.ui.platform.LocalDensity.current) { 184.dp.toPx() })
+    val labelStyle = TextStyle(fontSize = 10.sp, color = muted)
+    val valueStyle = TextStyle(fontSize = 10.sp, color = lineColor)
     val cd = stringResource(R.string.settings_eq_curve_cd, gains.joinToString(", ") { dbLabel(it) })
     Canvas(
         modifier
             .fillMaxWidth()
-            .height(240.dp + 40.dp)
+            .height(184.dp + 40.dp)
             .semantics { contentDescription = cd }
             .pointerInput(Unit) {
-                val plotH = 240.dp.toPx()
-                val pad = 16.dp.toPx()
+                val plotH = 184.dp.toPx()
+                val pad = 13.dp.toPx()
                 fun bandAt(px: Float): Int {
                     val step = (size.width - 2 * pad) / (EQ_BANDS - 1)
                     return ((px - pad) / step).roundToInt().coerceIn(0, EQ_BANDS - 1)
@@ -233,8 +235,8 @@ internal fun EqCurve(
                 )
             }
             .pointerInput(Unit) {
-                val plotH = 240.dp.toPx()
-                val pad = 16.dp.toPx()
+                val plotH = 184.dp.toPx()
+                val pad = 13.dp.toPx()
                 detectTapGestures { o ->
                     if (o.y > plotH) return@detectTapGestures
                     val step = (size.width - 2 * pad) / (EQ_BANDS - 1)
@@ -244,28 +246,19 @@ internal fun EqCurve(
                 }
             },
     ) {
-        val pad = 16.dp.toPx()
-        val plotH = 240.dp.toPx()
+        val pad = 13.dp.toPx()
+        val plotH = 184.dp.toPx()
         val w = size.width - 2 * pad
         val h = plotH - 2 * pad
         fun xOf(i: Int) = pad + w * i / (EQ_BANDS - 1)
         fun yOf(db: Float) = pad + h * (EQ_MAX_GAIN_DB - db) / (2 * EQ_MAX_GAIN_DB)
 
         // Panel + grid: 0 dB, ±6, ±12; band verticals.
-        drawRoundRect(x.surface1, size = Size(size.width, plotH), cornerRadius = CornerRadius(12.dp.toPx()))
+        drawRoundRect(panel, size = Size(size.width, plotH), cornerRadius = CornerRadius(12.dp.toPx()))
         for (db in listOf(-12f, -6f, 0f, 6f, 12f)) {
-            drawLine(if (db == 0f) x.outline else x.outlineVariant, Offset(pad, yOf(db)), Offset(pad + w, yOf(db)), strokeWidth = 1.dp.toPx())
+            drawLine(if (db == 0f) Color(0xff555558) else Color(0xff2d2d30), Offset(pad, yOf(db)), Offset(pad + w, yOf(db)), strokeWidth = 1.dp.toPx())
         }
-        for (i in 0 until EQ_BANDS) drawLine(x.outlineVariant, Offset(xOf(i), pad), Offset(xOf(i), pad + h), strokeWidth = 1f)
-
-        // Combined response (thin), on the same log axis.
-        val resp = Path()
-        response.forEachIndexed { k, db ->
-            val px = pad + w * k / (response.size - 1)
-            val py = yOf(db.coerceIn(-EQ_MAX_GAIN_DB * 1.5f, EQ_MAX_GAIN_DB * 1.5f)).coerceIn(0f, plotH)
-            if (k == 0) resp.moveTo(px, py) else resp.lineTo(px, py)
-        }
-        drawPath(resp, x.text3.copy(alpha = 0.6f), style = Stroke(1.dp.toPx()))
+        for (i in 0 until EQ_BANDS) drawLine(Color(0xff2d2d30), Offset(xOf(i), pad), Offset(xOf(i), pad + h), strokeWidth = 1f)
 
         // Catmull-Rom through the handles.
         val pts = List(EQ_BANDS) { Offset(xOf(it), yOf(gains.getOrElse(it) { 0f })) }
@@ -290,9 +283,11 @@ internal fun EqCurve(
         drawPath(fill, fillColor)
         drawPath(curve, lineColor, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
         pts.forEachIndexed { i, p ->
-            val r = (if (i == active) 12.dp else 10.dp).toPx()
-            drawCircle(x.surface0, r + 2.dp.toPx(), p)
-            drawCircle(lineColor, r, p)
+            val r = (if (i == active) 8.dp else 5.5.dp).toPx()
+            drawCircle(Brush.radialGradient(listOf(lineColor.copy(alpha = .32f), Color.Transparent), p, r * 3), r * 3, p)
+            drawCircle(panel, r, p)
+            drawCircle(lineColor, r, p, style = Stroke(1.5.dp.toPx()))
+            drawCircle(lineColor, r * .54f, p)
         }
         drawBandLabels(measurer, labelStyle, valueStyle, plotH, ::xOf, gains)
     }
@@ -314,22 +309,21 @@ private fun DrawScope.drawBandLabels(
     }
 }
 
-/** Vertical preamp slider: 48 wide, 240 high, -12..+12 dB, the value in mono above. */
+/** Vertical preamp slider with a zero reference and gain readout. */
 @Composable
 internal fun PreampSlider(valueDb: Float, enabled: Boolean, onChange: (Float) -> Unit, modifier: Modifier = Modifier) {
-    val accent = ShadeTheme.accent
     val x = ShadeTheme.extras
     val current by rememberUpdatedState(onChange)
-    val color = if (enabled) accent.accent else x.text3
+    val color = if (enabled) coral else muted
     val title = stringResource(R.string.eq_preamp)
-    Column(modifier.width(48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier.width(46.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Canvas(
             Modifier
-                .width(48.dp)
-                .height(240.dp)
+                .width(46.dp)
+                .height(184.dp)
                 .semantics { contentDescription = "$title ${dbLabel(valueDb)} dB" }
                 .pointerInput(Unit) {
-                    val pad = 16.dp.toPx()
+                    val pad = 13.dp.toPx()
                     fun dbAt(y: Float): Float {
                         val t = ((y - pad) / (size.height - 2 * pad)).coerceIn(0f, 1f)
                         return EQ_MAX_GAIN_DB - t * 2 * EQ_MAX_GAIN_DB
@@ -340,29 +334,29 @@ internal fun PreampSlider(valueDb: Float, enabled: Boolean, onChange: (Float) ->
                     }
                 }
                 .pointerInput(Unit) {
-                    val pad = 16.dp.toPx()
+                    val pad = 13.dp.toPx()
                     detectTapGestures { o ->
                         val t = ((o.y - pad) / (size.height - 2 * pad)).coerceIn(0f, 1f)
                         current(EQ_MAX_GAIN_DB - t * 2 * EQ_MAX_GAIN_DB)
                     }
                 },
         ) {
-            val pad = 16.dp.toPx()
+            val pad = 13.dp.toPx()
             val h = size.height - 2 * pad
             val cx = size.width / 2
             fun yOf(db: Float) = pad + h * (EQ_MAX_GAIN_DB - db) / (2 * EQ_MAX_GAIN_DB)
             val track = 4.dp.toPx()
-            drawRoundRect(x.surface3, Offset(cx - track / 2, pad), Size(track, h), CornerRadius(track / 2))
+            drawRoundRect(Color(0xff29292b), Offset(cx - track / 2, pad), Size(track, h), CornerRadius(track / 2))
             val y0 = yOf(0f)
             val yv = yOf(valueDb)
             drawRect(color, Offset(cx - track / 2, minOf(y0, yv)), Size(track, abs(yv - y0)))
             drawLine(x.outline, Offset(cx - 8.dp.toPx(), y0), Offset(cx + 8.dp.toPx(), y0), strokeWidth = 1.dp.toPx())
-            drawCircle(x.surface0, 12.dp.toPx(), Offset(cx, yv))
-            drawCircle(color, 10.dp.toPx(), Offset(cx, yv))
+            drawCircle(color.copy(alpha = .12f), 12.dp.toPx(), Offset(cx, yv))
+            drawCircle(color, 6.dp.toPx(), Offset(cx, yv))
         }
         Spacer(Modifier.height(6.dp))
-        Text(title, style = ShadeMono.small.copy(fontSize = 10.sp), color = x.text3, maxLines = 1)
-        Text(dbLabel(valueDb), style = ShadeMono.small, color = x.text2, maxLines = 1)
+        Text(title, style = ShadeMono.small.copy(fontSize = 10.sp), color = muted, maxLines = 1)
+        Text(dbLabel(valueDb), style = ShadeMono.small.copy(fontSize = 10.sp), color = color, maxLines = 1)
     }
 }
 

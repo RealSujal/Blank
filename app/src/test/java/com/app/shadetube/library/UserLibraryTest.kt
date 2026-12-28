@@ -168,6 +168,15 @@ class UserLibraryTest {
     }
 
     @Test
+    fun recentAlbumNamesSurviveSparseHistory() {
+        val l = lib()
+        l.recordPlay(track("1", album = "Album", albumId = "al"))
+        l.recordPlay(track("2", album = "", albumId = "al"))
+        l.recordPlay(track("3", album = " ", albumId = "b").copy(name = "Track"))
+        assertEquals(listOf("Track", "Album"), l.recentAlbums(6).map { it.name })
+    }
+
+    @Test
     fun topArtistsAndRecentAlbums() {
         val l = lib()
         l.recordPlay(track("1", artist = "X", artistId = "x", album = "Al1", albumId = "al1"))

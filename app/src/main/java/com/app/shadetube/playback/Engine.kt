@@ -20,6 +20,13 @@ interface Engine {
      * The next item, prepared for a gapless handoff (or, with [EngineSource.crossfadeMs] > 0, a crossfade). When the
      * current item ends the engine moves on to it by itself and reports onEnded(current, next).
      */
+    /** Keep the current stream audible until the replacement is aligned and playing. */
+    suspend fun handoff(source: EngineSource, eligible: () -> Boolean): Boolean {
+        if (!eligible()) return false
+        open(source, positionMs(), true)
+        return true
+    }
+
     fun preload(source: EngineSource)
     fun clearPreload()
 

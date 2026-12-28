@@ -26,11 +26,6 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
-import com.app.shadetube.playback.SmartOrder
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.Dispatchers
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -58,7 +53,6 @@ import com.app.shadetube.ui.components.ShadeIcon
 import com.app.shadetube.ui.components.ShadeTextButton
 import com.app.shadetube.ui.components.SwipeToDeleteBox
 import com.app.shadetube.ui.components.TrackRow
-import com.app.shadetube.ui.nav.ExportRequest
 import com.app.shadetube.ui.nav.LocalNavigator
 import com.app.shadetube.ui.nav.TrackMenuContext
 import com.app.shadetube.ui.theme.ShadeTheme
@@ -138,35 +132,6 @@ internal fun QueuePanel(nestedScroll: NestedScrollConnection, bottomPadding: Dp)
     val upcomingItems = remember(snap) { snap.order.drop(first) }
     if (reorder.draggingKey == null) reorder.order = upcomingItems
     val shown = if (reorder.draggingKey == null) upcomingItems else reorder.order
-    val scope = rememberCoroutineScope()
-    var preview by remember(snap) { mutableStateOf<SmartOrder.Plan?>(null) }
-    preview?.let { plan ->
-        val summary = if (plan.measured > 0) res.getString(R.string.order_measured, plan.measured)
-            else res.getString(R.string.order_learn)
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { preview = null },
-            title = { Text(res.getString(R.string.smart_order_title)) },
-            text = {
-                Text(summary + " " + res.getString(R.string.order_hint) + "\n\n" +
-                    plan.order.take(6).mapIndexed { i, slot ->
-                        val track = snap.items[slot]
-                        "${i + 1}   ${track.name} · ${track.artists.firstOrNull()?.name.orEmpty()}"
-                    }.joinToString("\n"), Modifier.verticalScroll(rememberScrollState()))
-            },
-            confirmButton = {
-                ShadeTextButton(res.getString(R.string.order_apply), {
-                    preview = null
-                    if (player.applyOrder(snap, plan.order)) {
-                        val updated = player.queue.value
-                        nav.message(res.getString(R.string.order_done), res.getString(R.string.action_undo)) {
-                            player.applyOrder(updated, upcomingItems)
-                        }
-                    }
-                }, color = x.text1)
-            },
-            dismissButton = { ShadeTextButton(res.getString(android.R.string.cancel), { preview = null }, color = x.text2) },
-        )
-    }
     val current = snap.current
     val recent = remember(snap) { if (pos > 0) snap.order.take(pos).withIndex().reversed() else emptyList() }
 
@@ -185,7 +150,9 @@ internal fun QueuePanel(nestedScroll: NestedScrollConnection, bottomPadding: Dp)
                 !snap.shuffle -> com.app.shadetube.playback.features.SmartShuffle.Mode.Off
                 config.smartShuffle -> com.app.shadetube.playback.features.SmartShuffle.Mode.Smart
                 else -> com.app.shadetube.playback.features.SmartShuffle.Mode.Shuffle
-            }, snap.repeat, { smart.cycleMode() }, { player.cycleRepeat() })
+            }, snap.repeat, { smart.cycleMode() }, { player.cycleRepeat() }, config.endlessPlayback) {
+                com.app.shadetube.core.SettingsStore.update { it.copy(endlessPlayback = !it.endlessPlayback) }
+            }
         }
         if (current != null) {
             item("h_now") { SectionLabel(stringResource(R.string.queue_now_playing)) }
@@ -200,7 +167,7 @@ internal fun QueuePanel(nestedScroll: NestedScrollConnection, bottomPadding: Dp)
         item("h_next") {
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    stringResource(R.string.queue_up_next), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
+                    (snap.context.name.takeIf { it.isNotBlank() }?.let { "Continue playing · $it" } ?: stringResource(R.string.queue_up_next)), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
                     color = x.text1, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 if (upcomingItems.isNotEmpty()) {
@@ -210,18 +177,6 @@ internal fun QueuePanel(nestedScroll: NestedScrollConnection, bottomPadding: Dp)
                         nav.message(res.getString(R.string.np_queue_cleared), res.getString(R.string.action_undo)) { player.enqueue(saved) }
                     }, color = x.text2)
                 }
-                if (snap.items.isNotEmpty()) {
-                    ShadeTextButton(stringResource(R.string.queue_export), { nav.showExport(ExportRequest.Queue) }, color = x.text2)
-                }
-            }
-        }
-        if (upcomingItems.size > 1) {
-            item("smart_order") {
-                ShadeTextButton(res.getString(R.string.smart_order_title), {
-                    scope.launch {
-                        preview = withContext(Dispatchers.Default) { SmartOrder.plan(snap, SmartOrder.snapshot()) }
-                    }
-                }, color = x.text1)
             }
         }
         if (shown.isEmpty()) {
@@ -235,6 +190,9 @@ internal fun QueuePanel(nestedScroll: NestedScrollConnection, bottomPadding: Dp)
         itemsIndexed(shown, key = { _, slot -> KEY_UPCOMING + slot }) { index, itemIndex ->
             val key = KEY_UPCOMING + itemIndex
             val t = snap.items.getOrNull(itemIndex) ?: return@itemsIndexed
+            if (player.isAutoplay(t) && (index == 0 || !player.isAutoplay(snap.items[shown[index - 1]]))) {
+                SectionLabel("From Autoplay")
+            }
             val orderPos = first + index
             val dragging = reorder.draggingKey == key
             val blocked = remember(t.id, blockRev) { AppGraph.blacklist.isBlocked(t) }
@@ -256,6 +214,7 @@ internal fun QueuePanel(nestedScroll: NestedScrollConnection, bottomPadding: Dp)
                         downloaded = t.id in done,
                         blocked = blocked,
                         dragging = dragging,
+                        onQueueSwipe = { player.promoteUpcoming(t) },
                         contentPadding = PaddingValues(start = 20.dp, end = 0.dp),
                         onClick = { player.jumpTo(orderPos) },
                         onMore = { nav.showTrackMenu(listOf(t), TrackMenuContext(queueIndex = orderPos)) },

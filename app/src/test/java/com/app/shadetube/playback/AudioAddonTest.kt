@@ -9,6 +9,72 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AudioAddonTest {
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test fun parallelFallbackPreservesQualityOrder() = runTest {
+        val sources = listOf(AudioSource("fixture", strictFlac = true), AudioSource(AudioAddon.JIO))
+        val hit = AudioAddon.quick(sources, track, AudioQuality.Lossless, {}) { id, _, _ ->
+            delay(if (id == AudioAddon.JIO) 100 else 900)
+            DirectStream("https://example.invalid/test")
+        }
+        assertEquals("lossless", hit?.tier)
+        val start = testScheduler.currentTime
+        val fallback = AudioAddon.quick(sources, track, AudioQuality.Lossless, {}) { id, _, _ ->
+            delay(if (id == AudioAddon.JIO) 500 else 3000)
+            DirectStream("https://example.invalid/test")
+        }
+        assertEquals(AudioAddon.JIO, fallback?.provider?.secret)
+        assertTrue(testScheduler.currentTime - start < 1200)
+        assertNull(AudioAddon.quick(sources, track, AudioQuality.Lossless, {}) { _, _, _ -> null })
+    }
+
+    @Test fun slowLosslessSurvivesMissingAac() = runTest {
+        val sources = listOf(AudioSource("fixture", strictFlac = true), AudioSource(AudioAddon.JIO))
+        val result = AudioAddon.quick(sources, track, AudioQuality.Lossless, {}) { id, _, _ ->
+            if (id == AudioAddon.JIO) null else {
+                delay(2400)
+                DirectStream("https://example.invalid/slow")
+            }
+        }
+        assertEquals("lossless", result?.tier)
+    }
+
+    @Test fun backgroundLookupPrefersStrictThenAacAndNeverUpgradesNormal() = runTest {
+        val sources = listOf(AudioSource("fixture", strictFlac = true), AudioSource(AudioAddon.JIO))
+        val seen = mutableListOf<String>()
+        val hit = AudioAddon.upgrade(sources, track, AudioQuality.Lossless, "normal") { p, tier ->
+            seen.add(p.secret + "/" + tier)
+            if (p.secret == AudioAddon.JIO) DirectStream("https://example.invalid/test") else null
+        }
+        assertEquals(listOf("fixture/lossless", "${AudioAddon.JIO}/high"), seen)
+        assertEquals(AudioAddon.JIO, hit?.provider?.secret)
+        assertNull(AudioAddon.upgrade(sources, track, AudioQuality.Normal, "normal") { _, _ -> error("unexpected request") })
+        assertFalse(AudioAddon.validHeader(ByteArray(42), "lossless"))
+        assertFalse(AudioAddon.validHeader("fLaC".toByteArray(), "lossless"))
+    }
+
+    @Test fun strictManifestAndFallback() = runTest {
+        val manifest = parseJsonOrNull("""{"settings":[{"key":"quality","options":[{"value":"strict"}]}]}""")!!
+        assertTrue(AudioAddon.supportsStrictFlac(manifest))
+        assertFalse(AudioAddon.supportsStrictFlac(jsonOf("name" to "Lossless FLAC")))
+        val source = AudioSource("fixture", strictFlac = true)
+        val settings = Settings.fromJson(Settings(audioSources = listOf(source)).toJson())
+        assertEquals(source, settings.audioSources.single())
+        val song = track.copy(id = "spotify:track:one")
+        val sources = AudioAddon.sources(settings, song)
+        val requests = mutableListOf<String>()
+        val result = AudioAddon.first(sources, song, AudioQuality.Lossless) { id, _, quality ->
+            requests.add("$id/$quality")
+            null
+        }
+        assertNull(result)
+        assertEquals(listOf("fixture/strict", "${AudioAddon.JIO}/high"), requests)
+        val hit = AudioAddon.first(sources, song, AudioQuality.Lossless) { id, _, quality ->
+            assertEquals("fixture/strict", "$id/$quality")
+            DirectStream("https://example.invalid/sample.flac")
+        }
+        assertEquals(source, hit?.provider)
+    }
+
     @Test fun onlyJioIsBundledBeforeYoutube() {
         val spotify = track.copy(id = "spotify:track:one")
         val sources = AudioAddon.sources(Settings(), spotify)
@@ -55,6 +121,11 @@ class AudioAddonTest {
         }
     }
 
+    @Test fun creditsInTitleAndMillisecondDurations() {
+        assertEquals("ok", AudioAddon.bestId(listOf(row(title = track.name + " (feat. Raftaar)", artist = "KR\$NA", seconds = 180000)), track))
+        assertNull(AudioAddon.bestId(listOf(row(title = track.name + " (feat. Wrong)", artist = "KR\$NA")), track))
+    }
+
     @Test fun ranksAccurateCreditsAndLength() {
         val candidates = listOf(row(seconds = 178, id = "far"), row(title = "SAZA E MAUT", artist = "KR\$NA feat. Raftaar"))
         assertEquals("ok", AudioAddon.bestId(candidates, track))
@@ -92,6 +163,21 @@ class AudioAddonTest {
             null
         }
         assertEquals(listOf("a/lossless", "b/lossless", "a/high", "b/high", "a/normal", "b/normal"), tried)
+    }
+
+    @Test fun strictFlacDoesNotOverrideLowerQuality() = runTest {
+        val flac = AudioSource("flac", strictFlac = true, tier = "lossless")
+        for (quality in listOf(AudioQuality.Normal, AudioQuality.High)) {
+            assertNull(AudioAddon.first(listOf(flac), track, quality) { _, _, _ -> error("unexpected FLAC request") })
+        }
+    }
+
+    @Test fun builtinOrderAndSwitchesRoundTrip() {
+        val settings = Settings(youtubeEnabled = false, youtubePosition = 0, jioPosition = 1,
+            audioSources = listOf(AudioSource("custom")))
+        val rows = AudioAddon.ordered(Settings.fromJson(settings.toJson()))
+        assertEquals(listOf(AudioAddon.YOUTUBE, AudioAddon.JIO, "custom"), rows.map { it.secret })
+        assertEquals(false, rows.first().enabled)
     }
 
     @Test fun manualSelectionAndOverallDeadline() = runTest {

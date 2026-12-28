@@ -12,6 +12,7 @@ import com.app.shadetube.core.get
 import com.app.shadetube.core.long
 import com.app.shadetube.core.parseJsonOrNull
 import com.app.shadetube.core.str
+import kotlinx.coroutines.async
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
@@ -66,8 +67,13 @@ internal object AudioAddon {
         val name = manifest.str("name").trim().take(44)
         val version = manifest.str("version").take(16)
         if (name.contains('/') || version.contains('/') || name.contains("live_", true)) throw IOException()
-        AudioSource(AddonSecret.seal(url.toString()), name, version)
+        AudioSource(AddonSecret.seal(url.toString()), name, version, strictFlac = supportsStrictFlac(manifest))
     }
+
+    internal fun supportsStrictFlac(manifest: JsonElement): Boolean =
+        manifest["settings"].arr.any { setting ->
+            setting.str("key") == "quality" && setting["options"].arr.any { it.str("value") == "strict" }
+        }
 
     private suspend fun validate(url: HttpUrl): JsonElement {
         val manifest = read(url)
@@ -84,40 +90,61 @@ internal object AudioAddon {
         if (!read(endpoint(url, "search").addQueryParameter("q", "Rhiannon Fleetwood Mac").build())["tracks"].isArray) throw SourceFailure("Invalid search response")
     }
 
+    const val YOUTUBE = "builtin:youtube"
     const val JIO = "builtin:jiosaavn"
     fun configured(settings: com.app.shadetube.core.Settings) = settings.audioSources
-        .filter { it.secret.isNotBlank() && it.secret != JIO }
+        .filter { it.secret.isNotBlank() && it.secret != JIO && it.secret != YOUTUBE }
         .distinctBy { it.secret }
-        .sortedByDescending { it.isMuzo }
+
 
     fun qualities(source: AudioSource) = if (source.secret == JIO) listOf(AudioQuality.High)
         else listOf(AudioQuality.Lossless, AudioQuality.High)
 
-    fun sources(settings: com.app.shadetube.core.Settings, track: Track): List<AudioSource> {
-        val configured = configured(settings)
-        return if (settings.jioSaavn && track.id.startsWith("spotify:track:"))
-            configured + AudioSource(JIO, "JioSaavn", tier = "high") else configured
+    fun ordered(settings: com.app.shadetube.core.Settings): List<AudioSource> {
+        val rows = configured(settings).toMutableList()
+        listOf(
+            settings.jioPosition to AudioSource(JIO, "JioSaavn", enabled = settings.jioSaavn, tier = "high"),
+            settings.youtubePosition to AudioSource(YOUTUBE, "YouTube", enabled = settings.youtubeEnabled)
+        ).sortedBy { it.first }.forEach { (position, source) ->
+            rows.add(position.coerceIn(0, rows.size), source)
+        }
+        return rows
+    }
+
+    fun sources(settings: com.app.shadetube.core.Settings, track: Track) =
+        ordered(settings).filter { it.secret != YOUTUBE &&
+            (it.secret != JIO || it.enabled && track.id.startsWith("spotify:track:")) }
+
+
+    // Suppress duplicate metadata misses during the same background upgrade window.
+    private val saavnMisses = object : LinkedHashMap<String, Long>() {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Long>?) = size > 64
     }
 
     private suspend fun saavn(track: Track): DirectStream? {
         if (track.name.isBlank() || track.artistLine.isBlank() || track.durationMs <= 0) return null
         val url = "https://saavn.sumit.co/api/search/songs".toHttpUrlOrNull()!!.newBuilder()
-            .addQueryParameter("query", track.name + " " + track.artists.first().name)
+            .addQueryParameter("query", baseTitle(track.name) + " " + track.artists.first().name)
             .addQueryParameter("limit", "8").build()
-        return saavnMatch(request(url), track)
+        val key = track.id + "|" + track.durationMs
+        if ((synchronized(saavnMisses) { saavnMisses[key] } ?: Long.MIN_VALUE) > System.nanoTime()) return null
+        val match = saavnMatch(read(url), track)
+        if (match == null) synchronized(saavnMisses) { saavnMisses[key] = System.nanoTime() + 10_000_000_000L }
+        return match
     }
 
     internal fun saavnMatch(json: JsonElement, track: Track): DirectStream? {
-        val rows = json["data"]["results"].arr.take(8)
+        val rows = json["data"]["results"].arr.ifEmpty { json["results"].arr }.take(8)
         val candidates = rows.mapIndexed { i, row ->
-            val artist = row["artists"]["primary"].arr.joinToString(", ") { it.str("name") }
+            val artist = row["artists"]["primary"].arr.joinToString(", ") { it.str("name") }.ifBlank { row.str("primaryArtists") }
             com.app.shadetube.core.jsonOf("id" to i.toString(), "title" to row.str("name").replace("&amp;", "&"),
                 "artist" to artist, "duration" to row.long("duration"))
         }
         val i = bestId(candidates, track)?.toIntOrNull() ?: return null
         val links = rows[i]["downloadUrl"].arr
         for (tier in listOf("320kbps", "160kbps")) {
-            val raw = links.firstOrNull { it.str("quality") == tier }?.str("url") ?: continue
+            val link = links.firstOrNull { it.str("quality").replace(" ", "").lowercase() == tier } ?: continue
+            val raw = link.str("url").ifBlank { link.str("link") }
             val url = publicHttps(raw) ?: continue
             if (url.host == "aac.saavncdn.com" && url.port == 443) return DirectStream(url.toString())
         }
@@ -125,6 +152,149 @@ internal object AudioAddon {
     }
 
     data class Hit(val audio: DirectStream, val provider: AudioSource, val tier: String)
+
+    // Only spend background time on a higher tier. Never trust a quality label alone.
+    suspend fun upgrade(sources: List<AudioSource>, track: Track, quality: AudioQuality, base: String,
+                        fetch: suspend (AudioSource, String) -> DirectStream? = { source, tier ->
+                            val mode = if (tier == "lossless" && source.strictFlac) "strict" else tier
+                            resolve(source.secret, track, mode)?.takeIf { probe(it.url, tier) }
+                        }): Hit? {
+        val tiers = buildList {
+            if (quality == AudioQuality.Lossless) add("lossless")
+            if (quality != AudioQuality.Normal && base == "normal") add("high")
+        }
+        for (tier in tiers) for (source in sources) {
+            if (!source.enabled || source.secret.isBlank() || cooling(source.secret)) continue
+            if (tier == "lossless" && (source.secret == JIO || source.tier == "high")) continue
+            if (tier == "high" && source.strictFlac && source.tier != "high") continue
+            val candidate = withTimeoutOrNull(3100L) { fetch(source, tier) } ?: continue
+            return Hit(candidate, source, tier)
+        }
+        return null
+    }
+
+    internal fun validHeader(bytes: ByteArray, tier: String): Boolean {
+        if (bytes.size < 42) return false
+        fun u(i: Int) = bytes[i].toInt() and 255
+        if (tier == "high") {
+            // ADTS or an ISO audio container. The decoder reports the actual codec.
+            return (u(0) == 255 && u(1) and 0xf6 == 0xf0) ||
+                (bytes.decodeToString(4, 8) == "ftyp" &&
+                    bytes.decodeToString(8, 12) in listOf("M4A ", "isom", "mp42", "mp41"))
+        }
+        val rate = (u(18) shl 12) or (u(19) shl 4) or (u(20) shr 4)
+        val channels = ((u(20) shr 1) and 7) + 1
+        return rate in 8000..384000 && StreamFacts.inspect("audio/flac", rate, channels, 0, bytes).badge != null
+    }
+
+    private suspend fun probe(value: String, tier: String): Boolean {
+        val url = publicHttps(value) ?: return false
+        return kotlinx.coroutines.suspendCancellableCoroutine { cont ->
+            val call = client.newCall(okhttp3.Request.Builder().url(url).header("Range", "bytes=0-41").build())
+            call.timeout().timeout(1400, TimeUnit.MILLISECONDS)
+            cont.invokeOnCancellation { call.cancel() }
+            call.enqueue(object : okhttp3.Callback {
+                override fun onFailure(call: okhttp3.Call, e: IOException) = cont.resumeWith(Result.success(false))
+                override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) {
+                    val ok = runCatching {
+                        response.use { it.code == 206 && validHeader(it.body.source().readByteArray(42L), tier) }
+                    }.getOrDefault(false)
+                    cont.resumeWith(Result.success(ok))
+                }
+            })
+        }
+    }
+
+    private var cache: android.content.SharedPreferences? = null
+    fun initCache(context: android.content.Context) {
+        cache = context.getSharedPreferences("addon_matches", 0)
+    }
+
+    private fun key(value: String) = java.security.MessageDigest.getInstance("SHA-256")
+        .digest(value.toByteArray()).joinToString("") { (it.toInt() and 255).toString(16).padStart(2, '0') }
+
+    private val failures = object : LinkedHashMap<String, Pair<Int, Long>>() {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Int, Long>>?) = size > 32
+    }
+
+    private fun cooling(secret: String) = synchronized(failures) {
+        (failures[key(secret)]?.second ?: 0L) > System.currentTimeMillis()
+    }
+
+    private fun record(secret: String, success: Boolean) {
+        // The shared Saavn endpoint already has a host-level Retry-After deadline.
+        if (secret == JIO) return
+        val k = key(secret)
+        synchronized(failures) {
+            val count = (failures[k]?.first ?: 0) + 1
+            if (success) failures.remove(k)
+            else failures[k] = if (count >= 3) 0 to (System.currentTimeMillis() + 30000) else count to 0L
+        }
+    }
+
+    suspend fun warm(sources: List<AudioSource>, track: Track) {
+        if (cache == null) return
+        val source = sources.firstOrNull { it.enabled && it.secret != JIO && !cooling(it.secret) } ?: return
+        try {
+            withTimeoutOrNull(2000) {
+                val manifest = manifestUrl(AddonSecret.open(source.secret)) ?: return@withTimeoutOrNull
+                cachedMatch(manifest, track)
+            }
+        } catch (e: CancellationException) { throw e } catch (_: Exception) { /* speculative */ }
+    }
+
+    private fun matchKey(manifest: HttpUrl, track: Track) =
+        key(manifest.toString() + "|" + track.id + "|" + track.name + "|" + track.artistLine + "|" + track.durationMs)
+
+    private suspend fun cachedMatch(manifest: HttpUrl, track: Track): String? {
+        val prefs = cache ?: return findMatch(manifest, track)
+        val k = matchKey(manifest, track)
+        val value = prefs.getString(k, null)
+        if (value != null && (value.substringBefore(':').toLongOrNull() ?: 0L) > System.currentTimeMillis())
+            return value.substringAfter(':')
+        val id = findMatch(manifest, track) ?: return null
+        if (id.length <= 160 && !id.contains("://")) {
+            synchronized(prefs) {
+                val all = prefs.all
+                val editor = prefs.edit()
+                if (all.size >= 256) all.entries.sortedBy { it.value.toString() }.take(32).forEach { editor.remove(it.key) }
+                editor.putString(k, (System.currentTimeMillis() + 86400000L).toString() + ":" + id).apply()
+            }
+        }
+        return id
+    }
+
+    suspend fun quick(sources: List<AudioSource>, track: Track, quality: AudioQuality,
+                      report: (String) -> Unit,
+                      lookup: (suspend (String, Track, String) -> DirectStream?)? = null): Hit? = kotlinx.coroutines.coroutineScope {
+        val available = sources.filter {
+            if (it.enabled && cooling(it.secret)) {
+                report(it.name + ": Temporarily cooling down")
+                false
+            } else it.enabled
+        }
+        if (available.firstOrNull()?.secret == JIO) {
+            first(available.take(1), track, AudioQuality.High, report = report, lookup = lookup)?.let { return@coroutineScope it }
+            return@coroutineScope first(available.drop(1), track, quality, report = report, lookup = lookup)
+        }
+        val (aac, addons) = available.partition { it.secret == JIO }
+        val backup = async { first(aac, track, AudioQuality.High, report = report, lookup = lookup) }
+        val primary = async { first(addons, track, quality, report = report, lookup = lookup) }
+        try {
+            // Prefer FLAC briefly. A timeout here must not cancel a still-useful lookup.
+            val early = withTimeoutOrNull(1050L) { primary.await() }
+            if (early != null && early.tier != "normal") return@coroutineScope early
+            kotlinx.coroutines.selects.select<Hit?> {
+                primary.onAwait { hit ->
+                    if (hit == null || hit.tier == "normal") backup.await() ?: hit else hit
+                }
+                backup.onAwait { hit -> hit ?: primary.await() }
+            }
+        } finally {
+            primary.cancel()
+            backup.cancel()
+        }
+    }
 
     suspend fun first(sources: List<AudioSource>, track: Track, quality: AudioQuality,
                       preferred: String? = null,
@@ -145,14 +315,23 @@ internal object AudioAddon {
                 if (source.secret in timedOut) continue
                 if (source.secret == JIO && tier != "high") continue
                 if (preferred == null && source.tier == "high" && tier == "lossless") continue
+                // A FLAC-only source can otherwise silently substitute a lossy mirror
+                // or consume the time reserved for the AAC fallback.
+                if (source.strictFlac && tier != "lossless" &&
+                    (preferred != null || source.tier != "high")) continue
+                val requestTier = if (source.strictFlac && tier == "lossless") "strict" else tier
                 // Reserve time for the built-in AAC fallback if the preferred source stalls.
-                val budget = (3400L / active.size).coerceAtLeast(900L)
+                val budget = (3400L / active.size).coerceAtLeast(1500L)
                 val stream = try {
                     val response = withTimeoutOrNull(budget) {
-                        Result.success(if (lookup != null) lookup(source.secret, track, tier)
-                            else resolveWithReason(source.secret, track, tier, matches, report))
+                        Result.success(if (lookup != null) lookup(source.secret, track, requestTier)
+                            else resolveWithReason(source.secret, track, requestTier, matches) { report(source.name + ": " + it) })
                     }
-                    if (response == null) timedOut.add(source.secret)
+                    if (response == null) {
+                        timedOut.add(source.secret)
+                        report(source.name + ": Timed out")
+                        if (lookup == null) record(source.secret, false)
+                    }
                     response?.getOrNull()
                 } catch (e: CancellationException) { throw e }
                 catch (_: IOException) { timedOut.add(source.secret); null }
@@ -169,8 +348,9 @@ internal object AudioAddon {
         matches: MutableMap<String, String?> = mutableMapOf(), report: (String) -> Unit): DirectStream? {
         try {
             return withContext(Dispatchers.IO) { if (secret == JIO) saavn(track) else search(secret, track, tier, matches) }
-                .also { if (it == null) report("No confident playable match") }
+                .also { record(secret, true); if (it == null) report("No confident playable match") }
         } catch (e: SourceFailure) {
+            record(secret, false)
             report(e.summary)
             return null
         } catch (_: AccessRequired) {
@@ -179,6 +359,7 @@ internal object AudioAddon {
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
+            record(secret, false)
             report("Source unavailable")
             return null
         }
@@ -187,18 +368,27 @@ internal object AudioAddon {
     private val separators = Regex("""(?i)\s*(?:[,;&]|\s+(?:feat\.?|ft\.?|featuring|and|with)\s+)\s*""")
     private fun credits(value: String) = value.split(separators).map(::normalized).filter(String::isNotEmpty)
 
+    // Treat a featured credit in the title as an artist only when explicitly marked.
+    // Keep edition labels (live, acoustic, remix, etc.) in the title.
+    private val feature = Regex("""(?i)\s*[\(\[](?:feat\.?|ft\.?|featuring)\s+([^()\[\]]+)[)\]]\s*$""")
+    private fun baseTitle(value: String) = value.replace(feature, "").trim()
+    private fun allCredits(title: String, artist: String): List<String> {
+        val featured = feature.find(title)?.groupValues?.get(1).orEmpty()
+        return (credits(artist) + credits(featured)).distinct()
+    }
+
     internal fun bestId(tracks: List<JsonElement>, track: Track): String? {
-        val title = normalized(track.name)
-        val artists = credits(track.artistLine)
+        val title = normalized(baseTitle(track.name))
+        val artists = allCredits(track.name, track.artistLine)
         if (title.isEmpty() || artists.isEmpty() || track.durationMs <= 0) return null
         val tolerance = (track.durationMs / 50).coerceIn(1500, 4000)
         return tracks.take(100).mapNotNull {
             val id = it.str("id")
             val length = it.long("duration")
             if (id.isBlank() || id.length > 512 || id == "." || id == ".." || length !in 1L..2147483L) return@mapNotNull null
-            val delta = kotlin.math.abs(length * 1000L - track.durationMs)
-            if (delta > tolerance || normalized(it.str("title")) != title) return@mapNotNull null
-            val candidate = credits(it.str("artist"))
+            val delta = kotlin.math.abs((if (length >= 10000L) length else length * 1000L) - track.durationMs)
+            if (delta > tolerance || normalized(baseTitle(it.str("title"))) != title) return@mapNotNull null
+            val candidate = allCredits(it.str("title"), it.str("artist"))
             if (candidate.firstOrNull() != artists.first() || candidate.drop(1).sorted() != artists.drop(1).sorted()) return@mapNotNull null
             val exact = normalized(track.artistLine) == normalized(it.str("artist"))
             id to (delta + if (exact) 0 else 500)
@@ -211,8 +401,8 @@ internal object AudioAddon {
             .addQueryParameter("q", "${track.name} ${track.artistLine}").build()
         val id = bestId(read(query)["tracks"].arr, track) ?: run {
             val first = track.artists.firstOrNull()?.name ?: return null
-            if (first == track.artistLine) return null
-            val simpler = endpoint(manifest, "search").addQueryParameter("q", "${track.name} $first").build()
+            if (first == track.artistLine && baseTitle(track.name) == track.name) return null
+            val simpler = endpoint(manifest, "search").addQueryParameter("q", "${baseTitle(track.name)} $first").build()
             bestId(read(simpler)["tracks"].arr, track) ?: return null
         }
         return id
@@ -220,11 +410,14 @@ internal object AudioAddon {
 
     private suspend fun search(secret: String, track: Track, tier: String, matches: MutableMap<String, String?>): DirectStream? {
         val manifest = manifestUrl(AddonSecret.open(secret)) ?: return null
-        if (!matches.containsKey(secret)) matches[secret] = findMatch(manifest, track)
+        if (!matches.containsKey(secret)) matches[secret] = cachedMatch(manifest, track)
         val id = matches[secret] ?: return null
         val stream = endpoint(manifest, "stream").addPathSegment(id)
             .addQueryParameter("quality", tier).build()
-        val result = read(stream)
+        val result = try { read(stream) } catch (e: SourceFailure) {
+            if (e.summary == "Server HTTP 404") cache?.edit()?.remove(matchKey(manifest, track))?.apply()
+            throw e
+        }
         if (result.bool("encrypted")) return null
         val url = publicHttps(result.str("url", result.str("streamUrl"))) ?: return null
         return DirectStream(url.toString())
@@ -252,7 +445,7 @@ internal object AudioAddon {
     private suspend fun request(url: HttpUrl): JsonElement = kotlinx.coroutines.suspendCancellableCoroutine { cont ->
         val until = synchronized(paused) { paused[url.host] }
         if (until != null && until > System.nanoTime()) {
-            cont.resumeWith(Result.failure(SourceFailure("Rate limited. Try again later.")))
+            cont.resumeWith(Result.failure(SourceFailure("Rate limited. Retry in ${((until - System.nanoTime()) / 1_000_000_000L).coerceAtLeast(0) + 1}s")))
             return@suspendCancellableCoroutine
         }
         val call = client.newCall(okhttp3.Request.Builder().url(url).build())
@@ -274,7 +467,7 @@ internal object AudioAddon {
                         if (it.code == 429) {
                             val seconds = (it.header("Retry-After")?.toLongOrNull() ?: 30L).coerceIn(1, 600)
                             synchronized(paused) { paused[url.host] = System.nanoTime() + seconds * 1_000_000_000L }
-                            throw SourceFailure("Rate limited. Try again later.")
+                            throw SourceFailure("Rate limited. Retry in ${seconds}s")
                         }
                         if (it.code == 401 || it.code == 403) throw AccessRequired()
                         if (it.code in 502..504 && it.header("Retry-After") == null) throw Retryable("Server HTTP ${it.code}")

@@ -526,6 +526,7 @@ class MatchService(
             throw NoMatchException("No YouTube match for \"${track.name}\"")
         }
 
+        var lastRejection: VideoUnplayableException? = null
         var earlierFailure = failedId.isNotEmpty()
         for (candidate in order) {
             coroutineContext.ensureActive()
@@ -556,15 +557,17 @@ class MatchService(
                 transient = true
                 earlierFailure = true
             } catch (e: VideoUnplayableException) {
+                lastRejection = e
                 Log.w(TAG, "candidate ${m.videoId} unplayable: ${e.message}")
                 earlierFailure = true
             } catch (e: Exception) {
-                if (!altSource.enabled) throw e // with a backup source, failures can be specific to one video
+                if (!altSource.enabled) throw e
                 Log.w(TAG, "candidate ${m.videoId} failed: ${e.message}")
                 transient = true
                 earlierFailure = true
             }
         }
+        lastRejection?.let { throw it }
         throw NoMatchException("No playable YouTube match for \"${track.name}\"")
     }
 

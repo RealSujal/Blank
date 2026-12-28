@@ -87,6 +87,19 @@ class PlaybackModule private constructor(
                 scope = scope,
                 sessionFile = { Paths.file("session.json") },
             )
+            val network = app.getSystemService(android.net.ConnectivityManager::class.java)
+            var warnedAt = -10000L
+            player.offline = {
+                val offline = network != null && network.getNetworkCapabilities(network.activeNetwork)
+                    ?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) != true
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (offline && now - warnedAt > 4000) {
+                    warnedAt = now
+                    android.widget.Toast.makeText(app, "Internet unavailable. Reconnect and press play.", android.widget.Toast.LENGTH_LONG).show()
+                }
+                offline
+            }
+            AudioAddon.initCache(app)
             player.localSources.addAll(deps.localSources)
             player.localSources.add(PodcastPlayback)
             player.directStreams = PodcastPlayback

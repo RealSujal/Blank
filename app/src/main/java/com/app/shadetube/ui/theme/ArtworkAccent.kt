@@ -83,11 +83,12 @@ object ArtworkAccent {
             if (bin == null) continue
             val n = bin[0]
             ColorUtils.RGBToHSL(bin[1] / n, bin[2] / n, bin[3] / n, hsl)
-            val score = n * hsl[1] * hsl[1]
-            if (score <= best || hsl[2] !in .12f.. .92f || hsl[1] < .12f) continue
+            val score = n * (0.14f + hsl[1] * hsl[1]) * (if (hsl[2] in .12f.. .92f) 1f else .18f)
+            if (score <= best) continue
             best = score
-            hsl[1] = maxOf(.55f, hsl[1])
-            hsl[2] = hsl[2].coerceIn(.55f, .8f)
+            // Keep the winning hue, soften strong chroma and leave grayscale covers neutral.
+            hsl[1] = if (hsl[1] < .08f) 0f else hsl[1].coerceIn(.38f, .68f)
+            hsl[2] = .78f + .06f * hsl[2]
             color = ColorUtils.HSLToColor(hsl)
         }
         return color
