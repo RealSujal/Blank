@@ -102,7 +102,7 @@ class HomeRepositoryTest {
         assertEquals(CardSubtitle.Songs(3), pls[0].subtitle)
         assertEquals(CardSubtitle.Text("Bob"), pls[1].subtitle)
         assertEquals(CardSubtitle.PlaylistWord, pls[2].subtitle)
-        assertEquals(CardSubtitle.ArtistYear("X", "2020"), (feed.sections[4] as HomeSection.SavedAlbums).cards[0].subtitle)
+        assertEquals(CardSubtitle.AlbumLine("2020", AlbumType.Album, "X"), (feed.sections[4] as HomeSection.SavedAlbums).cards[0].subtitle)
     }
 
     @Test

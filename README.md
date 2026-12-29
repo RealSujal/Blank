@@ -30,12 +30,18 @@ Blank uses Spotify for catalog and library features. Audio from other providers 
 
 | | What you can do |
 | --- | --- |
-| Library | Explore personalized Spotify shelves, scroll for more search results, and open scanned songs from the Local playlist. Edit playlists, change covers and save songs to multiple lists. |
+| Library | Browse category tiles and charts, scroll for more search results, and open scanned songs from the Local playlist. Edit playlists, change covers and save songs to multiple lists. |
 | Now Playing | Follow synced lyrics, open the queue and inspect the playing source, codec and sample rate in **Song Info**. |
 | Transitions | Choose **Settings → Playback → Crossfade**. Set 1–12 seconds for overlap or Off for gapless playback. Consecutive tracks from the same album stay gapless. Mixing requires normal speed and a prepared next track. |
 | Autoplay | With Spotify connected and repeat off, turn on **Autoplay similar songs** under Playback. Blank asks for related tracks near the end of the queue and skips blocked songs and previously queued IDs. |
 | Offline | Play local files and manage downloads where available. |
 | Appearance | Choose light, dark or system mode. Artwork accents adapt to the background. Reduced motion is available. |
+
+## Browse and share
+
+Open Search while signed in to browse genres, moods, podcasts and charts without bringing up the keyboard. Tap the search field to type or revisit recent searches. Category shelves use catalog results and can differ from Spotify’s editorial collections. Release labels use available metadata and explicit title markers.
+
+Blank accepts standard open.spotify.com track, artist, album and playlist links. If links still open elsewhere, go to **Android Settings → Apps → Blank → Open by default** and select the supported address where available. You can also paste a link in Search. Spotify tracks share their original Spotify URL even when another provider supplies audio.
 
 ## Check what’s playing
 

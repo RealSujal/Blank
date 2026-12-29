@@ -56,7 +56,7 @@ class MainActivity : ComponentActivity() {
             val current by AppGraph.player.current.collectAsStateWithLifecycle()
             val accent by rememberArtworkAccent(current?.album?.images?.pick(300)?.url)
             ShadeTubeTheme(artworkAccent = accent) {
-                AppRoot(onSpotifyLogin = { spotifyLogin.launch(Unit) })
+                AppRoot(spotifyLinks = spotifyLinks, onSpotifyLogin = { spotifyLogin.launch(Unit) })
             }
         }
     }
@@ -68,10 +68,17 @@ class MainActivity : ComponentActivity() {
     }
 
     /** VIEW / SEND / SEND_MULTIPLE of audio files or a playlist file; shell requests (open the player, debug screen). */
+    private val spotifyLinks = kotlinx.coroutines.channels.Channel<String>(kotlinx.coroutines.channels.Channel.CONFLATED)
+
     private fun handleIntent(intent: Intent?) {
         if (intent == null) return
         if (intent.action == Intent.ACTION_VIEW && com.app.shadetube.playback.Muzo.callback(intent.data)) {
             intent.data = null
+            return
+        }
+        if (intent.action == Intent.ACTION_VIEW && intent.data?.host == "open.spotify.com") {
+            val url = intent.dataString.orEmpty()
+            if (com.app.shadetube.links.Links.parse(url).kind.name.startsWith("Spotify")) spotifyLinks.trySend(url)
             return
         }
         ShellRequests.handle(intent)

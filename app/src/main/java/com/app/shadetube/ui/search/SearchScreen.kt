@@ -114,6 +114,7 @@ fun SearchScreen(contentPadding: PaddingValues) {
         val query = nav.pendingSearch ?: return@LaunchedEffect
         vm.closeGenre()
         vm.onTextChange(query)
+        if (query.startsWith("https://open.spotify.com/")) vm.submit()
         vm.selectTab(SearchResultTab.All)
         nav.pendingSearch = null
     }
@@ -205,6 +206,11 @@ fun SearchContent(
 ) {
     val x = ShadeTheme.extras
     val bottom = contentPadding.calculateBottomPadding() + 24.dp
+    var category by androidx.compose.runtime.saveable.rememberSaveable(state.text) { mutableStateOf("") }
+    if (category.isNotEmpty()) {
+        BrowsePage(category, bottom, a) { category = "" }
+        return
+    }
     val genre = state.genre
     if (genre != null) {
         GenreContent(genre, a, bottom)
@@ -212,15 +218,20 @@ fun SearchContent(
     }
     val focus = LocalFocusManager.current
     var typing by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { focus.clearFocus(force = true) }
     Column(Modifier.fillMaxSize().background(x.surface0).statusBarsPadding()) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 12.dp)) {
+        ShadeIconButton(R.drawable.ic_user, "Profile", a.onProfile, tint = x.text1)
         Text(
             stringResource(R.string.nav_search),
             Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 12.dp),
             style = MaterialTheme.typography.headlineLarge, color = x.text1, maxLines = 1,
         )
+        }
         // Sticky 52dp search field.
         SearchField(
             query = state.text,
+            hint = "What do you want to listen to?", bright = !typing && state.text.isEmpty(),
             onQueryChange = a.onText,
             modifier = Modifier
                 .padding(horizontal = 20.dp)
@@ -253,7 +264,7 @@ fun SearchContent(
             is SearchInput.LinkFound -> LazyColumn(state = rememberTopScrollingList(), contentPadding = PaddingValues(bottom = bottom)) {
                 item { LinkCard(input.hint, state.linkBusy, a.onActivateLink, Modifier.padding(horizontal = 20.dp)) }
             }
-            SearchInput.Browse -> BrowseContent(state, recent, a, bottom)
+            SearchInput.Browse -> BrowseContent(state, if (typing) recent else emptyList(), a, bottom) { category = it }
             else -> ResultsContent(state, now, a, bottom)
         }
     }
@@ -270,7 +281,7 @@ private fun rememberTopScrollingList(): androidx.compose.foundation.lazy.LazyLis
 // ------------------------------------------------------------------ browse (empty box)
 
 @Composable
-private fun BrowseContent(state: SearchUiState, recent: List<String>, a: SearchActions, bottom: androidx.compose.ui.unit.Dp) {
+private fun BrowseContent(state: SearchUiState, recent: List<String>, a: SearchActions, bottom: androidx.compose.ui.unit.Dp, open: (String) -> Unit) {
     val x = ShadeTheme.extras
     val genres = SearchRepository.genres
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -316,22 +327,7 @@ private fun BrowseContent(state: SearchUiState, recent: List<String>, a: SearchA
                 }
             }
             if (a.signedIn) {
-                item { SectionHeader("Explore Spotify", Modifier.padding(top = 18.dp)) }
-                items(listOf("New Music Friday", "Discover Weekly", "Top 50 India", "RapCaviar", "Chill Hits", "Indie India").chunked(2)) { pair ->
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        pair.forEach { title ->
-                            Text(title, Modifier.weight(1f).background(x.surface2, androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
-                                .clickable { a.onRecent(title); a.onTab(SearchResultTab.Playlists) }.padding(14.dp), color = x.text1)
-                        }
-                    }
-                }
-                state.discovery.forEach { shelf ->
-                    val cards = shelf.items.mapNotNull { com.app.shadetube.library.HomeRepository.shelfCard(it) }.distinctBy { it.destination }
-                    if (cards.isNotEmpty()) {
-                        item { SectionHeader(shelf.title, Modifier.padding(top = 20.dp)) }
-                        item { CardStrip(cards, 124.dp, { a.onOpen(it.destination) }) }
-                    }
-                }
+                browseGrid(state, open)
             } else {
             item(key = "genres-h") {
                 SectionHeader(
@@ -796,5 +792,110 @@ private fun SearchResultsPreview() {
             SearchUiState(text = "mira", input = SearchInput.Query("mira"), results = ResultsState.Ready("mira", results, emptyList())),
             emptyList(), NowPlayingState(trackId = "t1", playing = true), SearchActions(), PaddingValues(),
         )
+    }
+}
+
+private val groups = linkedMapOf(
+    "" to listOf("Music","Podcasts","Audiobooks","Live sessions","I-Pop","Made for you"),
+    "More for you" to listOf("New releases","Charts","New Year’s","Trending","Fresh finds","Discover Weekly"),
+    "Genres" to listOf("Hip-Hop","Rock","Hindi","R&B","Jazz","Soul","Indie","Electronic","Punjabi","Classical","Metal","Pop"),
+    "Podcasts" to listOf("Podcast charts","Arts","Comedy","Technology","News","Sports","History","Science"),
+    "Moods" to listOf("Workout","Party","Study","Chill","Focus","Sleep","Romance","Travel"),
+    "Explore" to listOf("Discover","Radio","Soundtracks","Disney","Netflix","Gaming","Throwback","Acoustic")
+)
+private val colors = listOf(0xffc60c77,0xff006451,0xff2c40a2,0xff7910ce,0xff203660,0xff855ba5,
+    0xff617a08,0xffbf174d,0xff256889,0xffa45008).map { Color(it) }
+
+private fun LazyListScope.browseGrid(state: SearchUiState, open: (String) -> Unit) {
+    val art = state.discovery.flatMap { it.items }.filter { it.images.isNotEmpty() }.distinctBy { it.id }
+    groups.entries.forEachIndexed { index, (heading, names) ->
+        if (heading.isNotEmpty()) item {
+            SectionHeader(heading, Modifier.padding(top = 12.dp),
+                actionLabel = if (names.size > 6) "See all" else null, onAction = { open("All $heading") })
+        }
+        itemsIndexed(names.take(6).chunked(2)) { row, pair ->
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                pair.forEachIndexed { col, title ->
+                    val n = index * 6 + row * 2 + col
+                    val cover = art.firstOrNull { it.title.contains(title, true) } ?: art.getOrNull(n % art.size.coerceAtLeast(1))
+                    val size = if (index == 0) 52.dp else 74.dp
+                    Box(Modifier.weight(1f).height(if (index == 0) 70.dp else 102.dp)
+                        .clip(RoundedCornerShape(6.dp)).background(colors[n % colors.size]).clickable { open(title) }) {
+                        Artwork(cover?.images.orEmpty(), size, Modifier.align(Alignment.BottomEnd)
+                            .offset(x = 4.dp, y = 6.dp).rotate(25f).size(size), shape = RoundedCornerShape(3.dp))
+                        Text(title, Modifier.padding(start = 9.dp, top = 8.dp, end = if (index == 0) 48.dp else 56.dp),
+                            style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = if (index == 0) 2 else 3,
+                            overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BrowsePage(title: String, bottom: androidx.compose.ui.unit.Dp, a: SearchActions, back: () -> Unit) {
+    BackHandler { back() }
+    val all = groups[title.removePrefix("All ")].takeIf { title.startsWith("All ") }
+    val queries = when (title) {
+        "Charts" -> listOf("Featured charts" to "Viral 50", "Weekly song charts" to "Top Songs", "Daily song charts" to "Top 50")
+        "New Year’s" -> listOf("Countdown" to "New Year's Eve", "Party playlists" to "New Year party")
+        "Made for you" -> listOf("Weekly picks" to "Discover Weekly", "Mixes" to "Daily Mix")
+        "Music", "New releases" -> listOf("New releases" to "New Music Friday", "Popular now" to "Today's Top Hits")
+        else -> listOf(title to title)
+    }
+    val sections = all ?: queries.map { it.first }
+    val podcast = title == "Podcasts" || title in groups.getValue("Podcasts")
+    val tint = colors[groups.values.flatten().indexOf(title).coerceAtLeast(0) % colors.size]
+    Column(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(
+        listOf(tint.copy(alpha = .65f), ShadeTheme.extras.surface0), endY = 420f)).statusBarsPadding()) {
+        ShadeTopBar(onNavigate = back, title = title)
+        LazyColumn(contentPadding = PaddingValues(bottom = bottom)) {
+            items(sections) { label ->
+                val query = queries.firstOrNull { it.first == label }?.second ?: label
+                var page by remember(query) { mutableStateOf<SearchResults?>(null) }
+                var pods by remember(query) { mutableStateOf<List<DirectoryEntry>>(emptyList()) }
+                var failed by remember(query) { mutableStateOf(false) }
+                var attempt by remember(query) { mutableStateOf(0) }
+                LaunchedEffect(query, attempt) {
+                    failed = false
+                    try {
+                        if (podcast) {
+                            pods = com.app.shadetube.AppGraph.podcasts.search(query)
+                            page = SearchResults()
+                        } else page = com.app.shadetube.AppGraph.session.api.search(query)
+                    } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (_: Exception) { failed = true }
+                }
+                Column {
+                    SectionHeader(label, Modifier.padding(top = 16.dp))
+                    val data = page
+                    if (failed) androidx.compose.material3.TextButton({ attempt++ }) { Text("Retry") }
+                    else if (data == null) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+                    else if (podcast) {
+                        pods.take(12).forEach { p ->
+                            Text(p.title, Modifier.fillMaxWidth().clickable { a.onPodcast(p) }.padding(18.dp), color = ShadeTheme.extras.text1)
+                        }
+                        if (pods.isEmpty()) Text("No podcasts found", Modifier.padding(18.dp), color = ShadeTheme.extras.text2)
+                    } else {
+                        val cards = playlistCards(data.playlists).distinctBy { it.destination }
+                        if (cards.isNotEmpty()) CardStrip(cards, 144.dp, { a.onOpen(it.destination) })
+                        if (sections.size == 1 || cards.isEmpty()) {
+                            if (data.albums.isNotEmpty()) {
+                                SectionHeader("Releases", Modifier.padding(top = 16.dp))
+                                CardStrip(albumCards(data.albums).distinctBy { it.destination }, 144.dp, { a.onOpen(it.destination) })
+                            }
+                            if (data.artists.isNotEmpty()) {
+                                SectionHeader("Artists", Modifier.padding(top = 16.dp))
+                                CardStrip(artistCards(data.artists).distinctBy { it.destination }, 110.dp, { a.onOpen(it.destination) })
+                            }
+                            if (cards.isEmpty() && data.albums.isEmpty() && data.artists.isEmpty())
+                                Text("No results", Modifier.padding(18.dp), color = ShadeTheme.extras.text2)
+                        }
+                    }
+                }
+            }
+        }
     }
 }

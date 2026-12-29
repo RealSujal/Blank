@@ -88,6 +88,7 @@ fun cardTitle(card: Card): String = when {
 @ReadOnlyComposable
 fun albumTypeText(type: AlbumType): String = when (type) {
     AlbumType.Single -> stringResource(R.string.home_album_type_single)
+    AlbumType.Mixtape -> "Mixtape"
     AlbumType.EP -> stringResource(R.string.home_album_type_ep)
     AlbumType.Album -> stringResource(R.string.home_album_type_album)
 }

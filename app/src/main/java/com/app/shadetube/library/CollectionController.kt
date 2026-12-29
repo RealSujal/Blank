@@ -306,7 +306,7 @@ class CollectionController(
             }
             album = r.getOrThrow()
             val header = CollectionHeader(
-                label = HeaderLabel.Album(AlbumType.of(album.primaryType), album.secondaryTypes, album.year, album.label),
+                label = HeaderLabel.Album(AlbumType.of(album), album.secondaryTypes, album.year, album.label),
                 title = album.name,
                 owner = OwnerText.Text(album.artists.joinToString(", ") { it.name }),
                 ownerArtistId = album.artists.firstOrNull()?.id.orEmpty(),

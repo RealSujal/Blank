@@ -113,7 +113,7 @@ import com.app.shadetube.ui.transfer.ExportSheet
  */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-fun AppRoot(onSpotifyLogin: () -> Unit) {
+fun AppRoot(spotifyLinks: kotlinx.coroutines.channels.ReceiveChannel<String>? = null, onSpotifyLogin: () -> Unit) {
     val nav = rememberNavController()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -122,6 +122,9 @@ fun AppRoot(onSpotifyLogin: () -> Unit) {
     val x = ShadeTheme.extras
     val reduce = ShadeTheme.reduceMotion
     val prefs = remember { ShellPrefs(context) }
+    LaunchedEffect(shell, spotifyLinks) {
+        if (spotifyLinks != null) for (url in spotifyLinks) shell.showSearchResults(url)
+    }
 
     // First launch: onboarding until WelcomeScreen's onDone (an already connected install skips it).
     LaunchedEffect(Unit) {
