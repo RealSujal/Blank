@@ -23,15 +23,15 @@ object ShadeDark {
 
 /** Desktop light tokens with stronger small-text contrast. */
 object ShadeLight {
-    val surface0 = Color(0xFFF4EFE6)
+    val surface0 = Color(0xFFFAFAFB)
     val surface1 = Color(0xFFFFFFFF)
-    val surface2 = Color(0xFFFBF8F2)
-    val surface3 = Color(0xFFEAE4D9)
-    val outline = Color(0xFFC8C1B8)
-    val outlineVariant = Color(0xFFE0DAD2)
+    val surface2 = Color(0xFFF1F1F4)
+    val surface3 = Color(0xFFE5E5EA)
+    val outline = Color(0xFFABABB4)
+    val outlineVariant = Color(0xFFD8D8DF)
     val text1 = Color(0xFF14110E)
-    val text2 = Color(0xFF5E574F)
-    val text3 = Color(0xFF736C63)
+    val text2 = Color(0xFF40404A)
+    val text3 = Color(0xFF565662)
     val scrim = Color(0x66000000)
     val error = Color(0xFFB3261E)
     val onError = Color(0xFFFFFFFF)

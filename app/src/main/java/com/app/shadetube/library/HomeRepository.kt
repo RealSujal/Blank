@@ -390,7 +390,7 @@ class HomeRepository(
         // --- Bu hafta popüler (tiles) + Yeni çıkanlar (list).
         if (d.trendingAlbums.isNotEmpty() || d.fresh.isNotEmpty()) {
             val fresh = d.fresh.take(4).map { a ->
-                FreshRelease(a, AlbumType.of(a.primaryType), if (a.firstReleaseDate.length >= 10) a.firstReleaseDate.take(10) else "")
+                FreshRelease(a, AlbumType.of(a), if (a.firstReleaseDate.length >= 10) a.firstReleaseDate.take(10) else "")
             }
             sections.add(HomeSection.PopularAndFresh(d.trendingAlbums.take(5), fresh))
         }
@@ -455,7 +455,7 @@ class HomeRepository(
 
         /** Home album card: "<first artist> · <year>". */
         fun albumCard(a: Album) =
-            Card(a.name, CardSubtitle.ArtistYear(a.artists.firstOrNull()?.name.orEmpty(), a.year), a.images,
+            Card(a.name, CardSubtitle.AlbumLine(a.year, AlbumType.of(a), a.artists.firstOrNull()?.name.orEmpty()), a.images,
                 Destination.Album(a.id), playable = true)
 
         fun artistCard(a: Artist, subtitle: CardSubtitle) =

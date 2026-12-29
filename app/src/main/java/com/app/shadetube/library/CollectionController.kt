@@ -175,6 +175,7 @@ class CollectionDeps(
     val source: CatalogSource,
     val player: PlayerControls? = null,
     val enhancer: CollectionEnhancer? = null,
+    val device: kotlinx.coroutines.flow.StateFlow<com.app.shadetube.localfiles.LocalLibraryState>? = null,
 ) {
     @Volatile
     var labels: CollectionLabels = CollectionLabels()
@@ -202,6 +203,7 @@ class CollectionController(
 
     // Spotify sources: any album / playlist whose id is a spotify: URI, and Liked Songs while logged in.
     private val api: SpotifyAccount? = deps.source.activeApi()
+    private val devicePlaylist = kind == CollectionKind.Playlist && id == "blank:device"
     val spotifyMode: Boolean = api != null && (kind == CollectionKind.Liked || CatalogSource.isSpotifyId(id))
 
     private val _state = MutableStateFlow(CollectionState())
@@ -249,7 +251,8 @@ class CollectionController(
             else -> {
                 buildLocal()
                 // Local collections follow library edits live (removals, renames, likes).
-                scope.launch { deps.library.state.drop(1).collect { refreshLocal() } }
+                if (devicePlaylist) scope.launch { deps.device?.collect { buildLocal() } }
+                else scope.launch { deps.library.state.drop(1).collect { refreshLocal() } }
             }
         }
         // "Geliştir" on / off (also from a track menu), hidden and added recommendations.
@@ -303,7 +306,7 @@ class CollectionController(
             }
             album = r.getOrThrow()
             val header = CollectionHeader(
-                label = HeaderLabel.Album(AlbumType.of(album.primaryType), album.secondaryTypes, album.year, album.label),
+                label = HeaderLabel.Album(AlbumType.of(album), album.secondaryTypes, album.year, album.label),
                 title = album.name,
                 owner = OwnerText.Text(album.artists.joinToString(", ") { it.name }),
                 ownerArtistId = album.artists.firstOrNull()?.id.orEmpty(),
@@ -457,16 +460,17 @@ class CollectionController(
         if (kind == CollectionKind.Liked) {
             return CollectionHeader(HeaderLabel.LocalLiked, deps.labels.likedSongs, OwnerText.You, total = lib.liked.size)
         }
+        if (devicePlaylist) return CollectionHeader(HeaderLabel.LocalPlaylist(0L), "Local", OwnerText.You, total = localTracks().size)
         val p = lib.playlist(id) ?: return null
         return CollectionHeader(HeaderLabel.LocalPlaylist(p.createdAt), p.name, OwnerText.You,
             description = p.description, images = p.images, total = p.totalTracks)
     }
 
     private fun localTracks(): List<Track> =
-        if (kind == CollectionKind.Liked) deps.library.liked else deps.library.playlistTracks(id) ?: emptyList()
+        if (devicePlaylist) deps.device?.value?.tracks.orEmpty() else if (kind == CollectionKind.Liked) deps.library.liked else deps.library.playlistTracks(id) ?: emptyList()
 
     private fun buildLocal() {
-        if (kind == CollectionKind.Playlist && deps.library.playlist(id) == null) {
+        if (!devicePlaylist && kind == CollectionKind.Playlist && deps.library.playlist(id) == null) {
             update { it.copy(status = CollectionStatus.NotFound, header = null, rows = emptyList(), totalMs = 0) }
             return
         }
@@ -474,9 +478,9 @@ class CollectionController(
         update {
             it.copy(
                 header = localHeader(),
-                editable = kind == CollectionKind.Playlist,
-                owned = kind == CollectionKind.Playlist,
-                removablePlaylistId = if (kind == CollectionKind.Playlist) id else "",
+                editable = !devicePlaylist && kind == CollectionKind.Playlist,
+                owned = !devicePlaylist && kind == CollectionKind.Playlist,
+                removablePlaylistId = if (!devicePlaylist && kind == CollectionKind.Playlist) id else "",
                 empty = when {
                     tracks.isNotEmpty() -> null
                     kind == CollectionKind.Liked -> CollectionEmpty.NoLikedSongs
@@ -616,7 +620,7 @@ class CollectionController(
             copySpotify = true
         }
         // Local playlists, and Spotify playlists the user may edit (rename: owner only). Others: no edit actions.
-        val local = kind == CollectionKind.Playlist && !spotifyMode
+        val local = !devicePlaylist && kind == CollectionKind.Playlist && !spotifyMode
         val spotifyEdit = kind == CollectionKind.Playlist && spotifyMode && s.editable
         val deleteKind = when {
             local -> DeleteKind.DeleteLocal

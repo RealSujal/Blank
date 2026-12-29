@@ -110,8 +110,9 @@ fun LibraryScreen(contentPadding: PaddingValues, folderId: String) {
 
     PlaylistOpsHost(vm.ops, nav)
 
+    val device by com.app.shadetube.AppGraph.localLibrary.flow.collectAsStateWithLifecycle()
     LibraryContent(
-        LibraryUi(view, loading && view?.cards.isNullOrEmpty(), tab, sort, grid, smart, synced, now, folderId.isNotEmpty()),
+        LibraryUi(view, loading && view?.cards.isNullOrEmpty(), tab, sort, grid, smart, synced, now, folderId.isNotEmpty(), device.tracks.size),
         LibraryActions(
             onTab = vm::selectTab,
             onToggleGrid = vm::toggleGrid,
@@ -122,7 +123,7 @@ fun LibraryScreen(contentPadding: PaddingValues, folderId: String) {
             onLongPress = { c, title -> vm.openMenu(c, title) },
             onSmart = { nav.navigate(Screen.SmartList(it.id)) },
             onDownloads = { nav.navigate(Screen.Downloads) },
-            onLocal = { nav.navigate(Screen.LocalFiles) },
+            onLocal = { if (device.tracks.isEmpty()) nav.navigate(Screen.LocalFiles) else nav.open(Destination.Playlist("blank:device")) },
             onPodcasts = { nav.navigate(Screen.Broadcast(BroadcastTab.Podcasts)) },
             onPlayHistory = { tracks, i -> vm.playHistory(tracks, i, historyName) },
             onTrackMore = { nav.showTrackMenu(listOf(it), TrackMenuContext()) },
@@ -205,6 +206,7 @@ data class LibraryUi(
     val syncedIds: Set<String> = emptySet(),
     val now: NowPlayingState = NowPlayingState(),
     val inFolder: Boolean = false,
+    val deviceCount: Int = 0,
 )
 
 class LibraryActions(
@@ -326,6 +328,12 @@ private fun CardsList(view: LibraryView, ui: LibraryUi, a: LibraryActions, botto
         LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = bottom)) {
             if (liked != null) {
                 item(key = "liked") { LikedRow(liked, ui.syncedIds, a) }
+            }
+            if (!ui.inFolder && view.tab == LibraryTab.Playlists) {
+                item(key = "local-playlist") {
+                    CardListRow(Card("Local", CardSubtitle.Songs(ui.deviceCount), destination = Destination.Playlist("blank:device"),
+                        placeholder = CardPlaceholder.Playlist), a.onLocal)
+                }
             }
             if (showSmart) {
                 item(key = "smart-h") {

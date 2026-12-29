@@ -27,7 +27,7 @@ sealed interface ArtistSection {
 
     /** "Albümler" / "Tekliler ve EP'ler" / "Derlemeler ve canlı kayıtlar", with the count; cards show the year only. */
     data class Releases(val kind: Kind, val cards: List<Card>) : ArtistSection {
-        enum class Kind { Albums, SinglesAndEps, Other }
+        enum class Kind { Albums, SinglesAndEps, EPs, Mixtapes, Other }
     }
 
     /** "Benzer sanatçılar" (LISTENBRAINZ). */
@@ -70,8 +70,13 @@ class ArtistRepository(
         fun releases(kind: ArtistSection.Releases.Kind, list: List<com.app.shadetube.catalog.Album>) {
             if (list.isNotEmpty()) out.add(ArtistSection.Releases(kind, list.map { LibraryBrowser.browseAlbumCard(it, showArtist = false) }))
         }
-        releases(ArtistSection.Releases.Kind.Albums, d.albums)
-        releases(ArtistSection.Releases.Kind.SinglesAndEps, d.singles)
+        val grouped = (d.albums + d.singles).groupBy {
+            if (it.primaryType.isBlank() && it in d.singles) AlbumType.Single else AlbumType.of(it)
+        }
+        releases(ArtistSection.Releases.Kind.Albums, grouped[AlbumType.Album].orEmpty())
+        releases(ArtistSection.Releases.Kind.SinglesAndEps, grouped[AlbumType.Single].orEmpty())
+        releases(ArtistSection.Releases.Kind.EPs, grouped[AlbumType.EP].orEmpty())
+        releases(ArtistSection.Releases.Kind.Mixtapes, grouped[AlbumType.Mixtape].orEmpty())
         releases(ArtistSection.Releases.Kind.Other, d.other)
         if (d.similar.isNotEmpty()) out.add(ArtistSection.Similar(d.similar.map { LibraryBrowser.browseArtistCard(it) }))
         return out

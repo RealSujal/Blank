@@ -1,5 +1,6 @@
 package com.app.shadetube.ui.nowplaying
 
+import com.app.shadetube.ui.theme.ShadeTheme
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -101,13 +102,13 @@ internal fun AudioInfoButton(facts: StreamFacts?, source: CurrentSource, modifie
         return
     }
     Dialog(onDismissRequest = { open = false }) {
-        Surface(shape = RoundedCornerShape(18.dp), color = Color(0xff101012), contentColor = Color.White) {
+        Surface(shape = RoundedCornerShape(18.dp), color = ShadeTheme.extras.surface1, contentColor = ShadeTheme.extras.text1) {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Song Info", fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 track?.let { song ->
                     Text(song.name)
-                    Text(song.artistLine, color = Color.LightGray)
+                    Text(song.artistLine, color = ShadeTheme.extras.text2)
                     if (song.listenCount > 0) InfoLine("Listens", com.app.shadetube.library.listenTotal(song.listenCount))
                     if (song.album.name.isNotBlank()) InfoLine("Album", song.album.name)
                     if (song.album.releaseDate.isNotBlank()) InfoLine("Release date", song.album.releaseDate)
@@ -126,7 +127,7 @@ internal fun AudioInfoButton(facts: StreamFacts?, source: CurrentSource, modifie
                 facts?.channels?.let { InfoLine("Channels", when (it) { 1 -> "Mono"; 2 -> "Stereo"; else -> it.toString() }) }
                 facts?.bitrate?.let { InfoLine("Average bitrate", "${it / 1000} kbps") }
                 HorizontalDivider()
-                TextButton({ open = false }, Modifier.fillMaxWidth()) { Text("Done", color = Color.White) }
+                TextButton({ open = false }, Modifier.fillMaxWidth()) { Text("Done", color = ShadeTheme.extras.text1) }
             }
         }
     }
@@ -134,7 +135,7 @@ internal fun AudioInfoButton(facts: StreamFacts?, source: CurrentSource, modifie
 
 @Composable
 private fun InfoLine(label: String, value: String) {
-    HorizontalDivider(color = Color.White.copy(alpha = .13f))
+    HorizontalDivider(color = ShadeTheme.extras.text1.copy(alpha = .13f))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(label, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
         Text(value, Modifier.weight(1.6f), textAlign = androidx.compose.ui.text.style.TextAlign.End, fontWeight = FontWeight.Medium, fontSize = 14.sp)

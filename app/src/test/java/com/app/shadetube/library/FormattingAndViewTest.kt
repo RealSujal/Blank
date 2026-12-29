@@ -145,6 +145,14 @@ class FormattingAndViewTest {
     }
 
     @Test
+    fun releaseMetadata() {
+        assertEquals(AlbumType.Single, AlbumType.of("SINGLE"))
+        assertEquals(AlbumType.EP, AlbumType.of(Album(primaryType = "SINGLE", name = "Sample - EP")))
+        assertEquals(AlbumType.Mixtape, AlbumType.of(Album(secondaryTypes = listOf("Mixtape/Street"))))
+        assertEquals(AlbumType.Album, AlbumType.of("ALBUM"))
+    }
+
+    @Test
     fun artistRepositoryPlayAndSections() {
         val player = FakePlayer()
         val acc = FakeAccount(loggedIn = true)
@@ -159,7 +167,7 @@ class FormattingAndViewTest {
         assertEquals(10, (sections[0] as ArtistSection.Popular).shown.size)
         val rel = sections[1] as ArtistSection.Releases
         assertEquals(ArtistSection.Releases.Kind.Albums, rel.kind)
-        assertEquals(CardSubtitle.Year("2001"), rel.cards[0].subtitle)
+        assertEquals(CardSubtitle.AlbumLine("2001", AlbumType.Album, ""), rel.cards[0].subtitle)
         assertTrue(sections[2] is ArtistSection.Similar)
         assertTrue(repo.hero(page.artist).canRadio)
         assertTrue(repo.hero(page.artist).group)

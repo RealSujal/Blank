@@ -66,6 +66,7 @@ fun SearchField(
     onLeadingClick: (() -> Unit)? = null,
     leadingDescription: String? = null,
     autoFocus: Boolean = false,
+    bright: Boolean = false,
     enabled: Boolean = true,
 ) {
     val accent = ShadeTheme.accent
@@ -85,7 +86,7 @@ fun SearchField(
             .fillMaxWidth()
             .heightIn(min = 52.dp)
             .clip(ShadeRadius.card)
-            .background(x.surface2)
+            .background(if (bright) androidx.compose.ui.graphics.Color.White else x.surface2)
             .border(1.dp, border, ShadeRadius.card)
             .padding(start = if (onLeadingClick != null) 4.dp else 16.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -93,12 +94,12 @@ fun SearchField(
         if (onLeadingClick != null) {
             ShadeIconButton(leadingIcon, leadingDescription, onLeadingClick, tint = x.text2)
         } else {
-            ShadeIcon(leadingIcon, null, tint = x.text2)
+            ShadeIcon(leadingIcon, null, tint = if (bright) androidx.compose.ui.graphics.Color.Black else x.text2)
             Spacer(Modifier.width(12.dp))
         }
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (query.isEmpty()) {
-                Text(hint, style = textStyle, color = x.text3, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(hint, style = textStyle, color = if (bright) androidx.compose.ui.graphics.Color.DarkGray else x.text3, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             BasicTextField(
                 value = query,

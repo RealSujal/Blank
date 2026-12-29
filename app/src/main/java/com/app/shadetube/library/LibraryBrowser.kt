@@ -210,8 +210,8 @@ class LibraryBrowser(
         /** Browse album card: "<year> · Tekli|EP|Albüm · <artist>" ([showArtist] false: just the year). */
         fun browseAlbumCard(a: Album, showArtist: Boolean = true) = Card(
             a.name,
-            if (showArtist) CardSubtitle.AlbumLine(a.year, AlbumType.of(a.primaryType), a.artists.firstOrNull()?.name.orEmpty())
-            else CardSubtitle.Year(a.year),
+            if (showArtist) CardSubtitle.AlbumLine(a.year, AlbumType.of(a), a.artists.firstOrNull()?.name.orEmpty())
+            else CardSubtitle.AlbumLine(a.year, AlbumType.of(a), ""),
             a.images, Destination.Album(a.id), playable = true,
         )
 

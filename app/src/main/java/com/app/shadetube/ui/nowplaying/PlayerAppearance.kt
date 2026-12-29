@@ -1,5 +1,6 @@
 package com.app.shadetube.ui.nowplaying
 
+import com.app.shadetube.ui.theme.ShadeTheme
 import android.content.Context
 import android.media.AudioManager
 import androidx.compose.foundation.layout.*
@@ -58,31 +59,31 @@ internal fun MediaVolume() {
 @Composable
 internal fun OutputPanel(label: String, song: String, headphones: Boolean, dismiss: () -> Unit, switch: () -> Unit) {
     val context = LocalContext.current
-    val green = com.app.shadetube.ui.theme.ShadeTheme.accent.accent
+    val green = ShadeTheme.accent.accent
     val facts by com.app.shadetube.AppGraph.player.facts.collectAsState()
-    ModalBottomSheet(onDismissRequest = dismiss, containerColor = Color(0xff202020),
+    ModalBottomSheet(onDismissRequest = dismiss, containerColor = ShadeTheme.extras.surface1,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(.63f).padding(horizontal = 12.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Connect", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.headlineSmall, color = Color.White)
-            Surface(onClick = switch, color = Color(0xff2a2a2a), shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
+            Text("Connect", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.headlineSmall, color = ShadeTheme.extras.text1)
+            Surface(onClick = switch, color = ShadeTheme.extras.surface2, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
                 Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(label, color = Color.White, style = MaterialTheme.typography.titleLarge, maxLines = 1,
+                        Text(label, color = ShadeTheme.extras.text1, style = MaterialTheme.typography.titleLarge, maxLines = 1,
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                        Text(listOfNotNull("This phone", facts?.badge).joinToString(" · "), color = Color.LightGray)
+                        Text(listOfNotNull("This phone", facts?.badge).joinToString(" · "), color = ShadeTheme.extras.text2)
                         Text(song, color = green, maxLines = 2)
                     }
                     ShadeIcon(if (headphones) R.drawable.ic_headphones else R.drawable.ic_speaker, "Change device", tint = green, size = 44.dp)
                 }
             }
-            TextButton(onClick = switch) { Text(if (headphones) "Your Phone · Switch output" else "Choose audio output", color = Color.LightGray) }
+            TextButton(onClick = switch) { Text(if (headphones) "Your Phone · Switch output" else "Choose audio output", color = ShadeTheme.extras.text2) }
             Spacer(Modifier.weight(1f))
             FilledTonalButton(onClick = {
                 runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)) }
                     .onFailure { switch() }
             }, modifier = Modifier.fillMaxWidth().height(64.dp), shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.filledTonalButtonColors(containerColor = Color(0xff292929))) { Text("Bluetooth", color = green) }
+                colors = ButtonDefaults.filledTonalButtonColors(containerColor = ShadeTheme.extras.surface2)) { Text("Bluetooth", color = green) }
         }
     }
 }

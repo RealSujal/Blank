@@ -1,5 +1,6 @@
 package com.app.shadetube.ui.collection
 
+import com.app.shadetube.ui.theme.ShadeTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -25,8 +26,8 @@ import kotlinx.coroutines.*
 @Composable
 internal fun PlaylistEditor(vm: CollectionViewModel, state: CollectionState, smart: Boolean, dismiss: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
-    ModalBottomSheet(onDismissRequest = { if (!busy) dismiss() }, containerColor = Color(0xff202020),
-        contentColor = Color.White, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true,
+    ModalBottomSheet(onDismissRequest = { if (!busy) dismiss() }, containerColor = ShadeTheme.extras.surface1,
+        contentColor = ShadeTheme.extras.text1, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true,
             confirmValueChange = { !busy || it != SheetValue.Hidden })) {
         if (state.loadingRows > 0) {
             LaunchedEffect(state.rows.size) { vm.loadMore() }
@@ -61,7 +62,7 @@ internal fun PlaylistEditor(vm: CollectionViewModel, state: CollectionState, sma
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(onClick = dismiss, enabled = !busy) { Text("Cancel", color = Color.White) }
+            TextButton(onClick = dismiss, enabled = !busy) { Text("Cancel", color = ShadeTheme.extras.text1) }
             Text(if (smart) "Smart reorder" else "Edit playlist", style = MaterialTheme.typography.titleMedium)
             TextButton(enabled = !busy && !failure && changed && name.isNotBlank() && selected.isEmpty(),
                 onClick = {
@@ -103,7 +104,7 @@ internal fun PlaylistEditor(vm: CollectionViewModel, state: CollectionState, sma
                         catch (_: Exception) { failure = true }
                         finally { busy = false }
                     }
-                }) { Text("Save", color = if (changed && selected.isEmpty() && !failure && !busy) com.app.shadetube.ui.theme.ShadeTheme.accent.accent else Color.Gray) }
+                }) { Text("Save", color = if (changed && selected.isEmpty() && !failure && !busy) ShadeTheme.accent.accent else Color.Gray) }
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (failure) TextButton(onClick = { dismiss(); vm.retry() }) {
@@ -126,7 +127,7 @@ internal fun PlaylistEditor(vm: CollectionViewModel, state: CollectionState, sma
                     Checkbox(key in selected, { selected = if (it) selected + key else selected - key }, enabled = !busy)
                     Column(Modifier.weight(1f)) {
                         Text(rows[key].name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(rows[key].artistLine, maxLines = 1, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                        Text(rows[key].artistLine, maxLines = 1, color = ShadeTheme.extras.text2, style = MaterialTheme.typography.bodySmall)
                     }
                     TextButton(enabled = !busy && i > 0, onClick = { move(i, i - 1) }) { Text("↑") }
                     TextButton(enabled = !busy && i < order.lastIndex, onClick = { move(i, i + 1) }) { Text("↓") }
@@ -156,11 +157,11 @@ internal fun SongSuggestions(id: String, state: CollectionState, actions: Collec
         refreshing = false
     }
     Column(Modifier.fillMaxWidth().padding(vertical = 24.dp)) {
-        Text("Recommended Songs", Modifier.padding(horizontal = 16.dp), color = Color.White, style = MaterialTheme.typography.titleLarge)
-        Text("Based on the songs in this playlist", Modifier.padding(horizontal = 16.dp, vertical = 6.dp), color = Color.LightGray,
+        Text("Recommended Songs", Modifier.padding(horizontal = 16.dp), color = ShadeTheme.extras.text1, style = MaterialTheme.typography.titleLarge)
+        Text("Based on the songs in this playlist", Modifier.padding(horizontal = 16.dp, vertical = 6.dp), color = ShadeTheme.extras.text2,
             style = MaterialTheme.typography.bodySmall)
         if (tracks == null) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (tracks?.isEmpty() == true) Text("No suggestions available", Modifier.padding(16.dp), color = Color.LightGray)
+        if (tracks?.isEmpty() == true) Text("No suggestions available", Modifier.padding(16.dp), color = ShadeTheme.extras.text2)
         tracks.orEmpty().forEach { t ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) {
@@ -170,10 +171,10 @@ internal fun SongSuggestions(id: String, state: CollectionState, actions: Collec
                         if (index >= 0) AppGraph.playerControls.playContext(list, index, "", "Recommended Songs")
                     })
                 }
-                if (state.editable) TextButton(onClick = { actions.onAddRecommended(t) }) { Text("⊕", color = Color.LightGray, style = MaterialTheme.typography.headlineSmall) }
+                if (state.editable) TextButton(onClick = { actions.onAddRecommended(t) }) { Text("⊕", color = ShadeTheme.extras.text2, style = MaterialTheme.typography.headlineSmall) }
             }
         }
         Button(onClick = { round++ }, enabled = tracks != null && !refreshing, modifier = Modifier.align(Alignment.CenterHorizontally),
-            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) { Text(if (refreshing) "Refreshing…" else "Refresh") }
+            colors = ButtonDefaults.buttonColors(containerColor = ShadeTheme.extras.text1, contentColor = ShadeTheme.extras.surface0)) { Text(if (refreshing) "Refreshing…" else "Refresh") }
     }
 }

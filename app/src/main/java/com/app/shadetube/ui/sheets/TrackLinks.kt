@@ -38,7 +38,7 @@ object TrackLinks {
     /** The system share sheet with "Title — Artist\nurl"; false when there is no link. */
     fun share(context: Context, track: Track, url: String = url(track)): Boolean {
         if (url.isEmpty()) return false
-        val text = buildString {
+        val text = if (url.startsWith("https://open.spotify.com/")) url else buildString {
             append(track.name)
             if (track.artistLine.isNotEmpty()) append(" — ").append(track.artistLine)
             append('\n').append(url)

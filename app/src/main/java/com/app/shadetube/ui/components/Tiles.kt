@@ -144,10 +144,10 @@ fun MadeForYouCard(
         Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Text(
                 overline.uppercase(java.util.Locale.forLanguageTag(Locale.current.toLanguageTag())),
-                style = ShadeMono.overline, color = tint, maxLines = 1,
+                modifier = Modifier.padding(end = 32.dp), style = ShadeMono.overline, color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             Text(
-                title, Modifier.fillMaxWidth(0.72f), style = ShadeTextStyles.cardTitle, color = x.text1, maxLines = 2,
+                title, Modifier.fillMaxWidth(), style = ShadeTextStyles.cardTitle, color = x.text1, maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -155,8 +155,8 @@ fun MadeForYouCard(
 }
 
 private fun DrawScope.drawCardCrescent(tint: Color) {
-    val r = 45.dp.toPx()
-    val c = Offset(size.width - 18.dp.toPx(), 20.dp.toPx())
+    val r = 20.dp.toPx()
+    val c = Offset(size.width - 18.dp.toPx(), 14.dp.toPx())
     val cut = c + Offset(8.dp.toPx(), -10.dp.toPx())
     val a = Path().apply { addOval(Rect(c, r)) }
     val b = Path().apply { addOval(Rect(cut, r)) }

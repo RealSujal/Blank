@@ -84,11 +84,35 @@ class AudioAddonTest {
         assertTrue(AudioAddon.sources(Settings(), track).isEmpty())
     }
 
+    @Test fun directCatalogRejectsOtherVersionsAndHonorsRenditions() {
+        val song = Track(id = "spotify:track:one", name = "Demo", artists = listOf(ArtistRef(name = "Band")), durationMs = 180000)
+        val raw = """{"results":[{"id":"abcd1234","title":"Demo","more_info":{"duration":"180","320kbps":"true","artistMap":{"primary_artists":[{"name":"Band"}]}}}]}"""
+        fun ids(value: String) = AudioAddon.saavnIds(parseJsonOrNull(value)!!, song)
+        assertEquals(mapOf("abcd1234" to true), ids(raw))
+        assertTrue(ids(raw.replace("Demo", "Demo Live")).isEmpty())
+        val details = parseJsonOrNull("""{"data":[{"id":"abcd1234","name":"Demo","duration":180,"primaryArtists":"Band","downloadUrl":[{"quality":"320kbps","url":"https://aac.saavncdn.com/test"}]}]}""")!!
+        val duet = song.copy(artists = song.artists + ArtistRef(name = "Guest"))
+        val withGuest = raw.replace("primary_artists", """featured_artists":[{"name":"Guest"}],"primary_artists""")
+        val duetIds = AudioAddon.saavnIds(parseJsonOrNull(withGuest)!!, duet)
+        assertEquals(ids(raw), duetIds)
+        assertTrue(AudioAddon.saavnIds(parseJsonOrNull(withGuest)!!, song).isEmpty())
+        val duetDetails = parseJsonOrNull(details.toString().replace("primaryArtists", """featuredArtists":"Guest","primaryArtists"""))!!
+        assertNotNull(AudioAddon.saavnMatch(duetDetails, duet, duetIds))
+        assertNotNull(AudioAddon.saavnMatch(details, song, ids(raw)))
+        assertNull(AudioAddon.saavnMatch(details, song, ids(raw.replace("true", "false"))))
+        assertNull(AudioAddon.saavnMatch(details, song, emptyMap()))
+    }
+
     @Test fun saavnOnlyAcceptsMatchingCdnStreams() {
         val song = Track(id = "spotify:track:one", name = "Demo", artists = listOf(ArtistRef(name = "Band")), durationMs = 180000)
         val raw = """{"data":{"results":[{"name":"Demo","duration":180,"artists":{"primary":[{"name":"Band"}]},"downloadUrl":[{"quality":"320kbps","url":"https://aac.saavncdn.com/test"}]}]}}"""
         fun match(value: String) = AudioAddon.saavnMatch(parseJsonOrNull(value)!!, song)
         assertNotNull(match(raw))
+        val row = raw.substringAfter("results\":[").substringBeforeLast("]}}")
+        val low = row.replace("320kbps", "160 kbps").replace("/test", "/low")
+        val both = raw.replace(row, low + "," + row)
+        assertEquals("https://aac.saavncdn.com/test", match(both)?.url)
+        assertEquals("https://aac.saavncdn.com/low", match(raw.replace(row, low + "," + row.replace("Demo", "Demo Live")))?.url)
         assertNull(match(raw.replace("Demo", "Demo Live")))
         assertNull(match(raw.replace("aac.saavncdn.com", "example.org")))
         assertNull(match(raw.replace("https:", "http:")))
@@ -131,10 +155,18 @@ class AudioAddonTest {
         assertEquals("ok", AudioAddon.bestId(candidates, track))
     }
 
+    @Test fun removesOnlyRetiredRelays() {
+        val old = jsonOf("audioSources" to listOf(
+            jsonOf("secret" to "retired", "tidalRelay" to true),
+            jsonOf("secret" to "disabled", "clashgram" to true), jsonOf("secret" to "keep")
+        ))
+        assertEquals("keep", Settings.fromJson(old).audioSources.single().secret)
+    }
+
     @Test fun migrationAndOrder() {
         val old = Settings.fromJson(jsonOf("audioAddonSecret" to "one"))
         assertEquals("one", old.audioSources.single().secret)
-        val list = listOf(AudioSource("two", enabled = false, tier = "high", tidalRelay = true), old.audioSources.single())
+        val list = listOf(AudioSource("two", enabled = false, tier = "high", strictFlac = true), old.audioSources.single())
         val saved = old.copy(audioSources = list).toJson()
         assertEquals(list, Settings.fromJson(saved).audioSources)
         assertNull(saved["audioAddonSecret"])

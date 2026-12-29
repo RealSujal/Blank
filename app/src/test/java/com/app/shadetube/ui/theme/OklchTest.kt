@@ -9,6 +9,14 @@ import kotlin.math.abs
 import kotlin.random.Random
 
 class OklchTest {
+    @Test fun lightThemeKeepsArtworkControlsReadable() {
+        for (raw in listOf(Color.White, Color.Black, Color.Yellow, Color.Cyan, Color.Red, Color.Green, Color.Blue)) {
+            val accent = lightAccent(raw)
+            assertTrue(contrastRatio(accent, ShadeLight.surface0) >= 4.5)
+            assertTrue(contrastRatio(accent, onAccentFor(accent)) >= 4.5)
+        }
+    }
+
 
     private fun close(expected: Float, actual: Float, eps: Float, msg: String = "") =
         assertTrue("$msg expected $expected got $actual", abs(expected - actual) <= eps)

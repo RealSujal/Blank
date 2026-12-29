@@ -418,10 +418,10 @@ class SpotifyApi {
         SpotifyParse.parseArtistPage(pathfinder("queryArtistOverview", jsonOf("uri" to uri, "locale" to "", "preReleaseV2" to false)))
     }
 
-    suspend fun search(query: String, limit: Int = 12): SearchResults = withContext(AppDispatchers.io) {
+    suspend fun search(query: String, limit: Int = 12, offset: Int = 0): SearchResults = withContext(AppDispatchers.io) {
         val vars = jsonOf(
             "searchTerm" to query,
-            "offset" to 0,
+            "offset" to offset,
             "limit" to limit,
             "numberOfTopResults" to 5,
             "includeAudiobooks" to false,

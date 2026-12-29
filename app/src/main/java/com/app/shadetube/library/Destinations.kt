@@ -64,11 +64,19 @@ sealed interface CardSubtitle {
 
 /** "Tekli" / "EP" / "Albüm" (MusicBrainz primary types; anything else counts as an album). */
 enum class AlbumType {
-    Single, EP, Album;
+    Single, EP, Mixtape, Album;
 
     companion object {
-        fun of(primaryType: String): AlbumType = when (primaryType) {
-            "Single" -> Single
+        fun of(a: com.app.shadetube.catalog.Album): AlbumType {
+            if (a.secondaryTypes.any { it.contains("mixtape", true) } ||
+                Regex("(?i)\\bmixtape\\b").containsMatchIn(a.name)) return Mixtape
+            if (a.name.endsWith(" - EP", true) || a.name.endsWith("(EP)", true)) return EP
+            return of(a.primaryType)
+        }
+
+        fun of(primaryType: String): AlbumType = when (primaryType.trim().uppercase()) {
+            "MIXTAPE", "MIXTAPE/STREET" -> Mixtape
+            "SINGLE" -> Single
             "EP" -> EP
             else -> Album
         }

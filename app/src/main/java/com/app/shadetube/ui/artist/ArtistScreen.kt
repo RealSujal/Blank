@@ -345,13 +345,12 @@ private fun popularSubtitle(t: Track): String {
 }
 
 @Composable
-private fun releaseTitle(k: ArtistSection.Releases.Kind): String = stringResource(
-    when (k) {
-        ArtistSection.Releases.Kind.Albums -> R.string.artist_albums
-        ArtistSection.Releases.Kind.SinglesAndEps -> R.string.artist_singles
-        ArtistSection.Releases.Kind.Other -> R.string.artist_other_releases
-    },
-)
+private fun releaseTitle(k: ArtistSection.Releases.Kind): String = when(k) {
+    ArtistSection.Releases.Kind.EPs -> "EPs"
+    ArtistSection.Releases.Kind.Mixtapes -> "Mixtapes"
+    ArtistSection.Releases.Kind.SinglesAndEps -> "Singles"
+    else -> stringResource(if (k == ArtistSection.Releases.Kind.Albums) R.string.artist_albums else R.string.artist_other_releases)
+}
 
 /** Hero 280 (SCREENS 9): blurred backdrop of the artist picture, 120 circle, name displayMedium, mono label. */
 @Composable
