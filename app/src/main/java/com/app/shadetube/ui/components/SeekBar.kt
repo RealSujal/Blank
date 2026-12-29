@@ -1,5 +1,6 @@
 package com.app.shadetube.ui.components
 
+import com.app.shadetube.ui.theme.ShadeTheme
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -32,7 +33,6 @@ import androidx.compose.ui.unit.sp
 import com.app.shadetube.R
 import com.app.shadetube.ui.theme.ShadeMono
 import com.app.shadetube.ui.theme.ShadeMotion
-import com.app.shadetube.ui.theme.ShadeTheme
 
 /**
  * Seek bar (COMPONENTS: İlerleme çubuğu, README): custom Canvas instead of Slider. 4dp bar: track text1 @12 % →
@@ -53,7 +53,7 @@ fun SeekBar(
     compact: Boolean = false,
     onScrub: ((Long?) -> Unit)? = null,
 ) {
-    val foreground = if (compact) androidx.compose.ui.graphics.Color.White else ShadeTheme.extras.text1
+    val foreground = ShadeTheme.extras.text1
     val x = ShadeTheme.extras
     var dragFraction by remember { mutableStateOf<Float?>(null) }
     val dur = durationMs.coerceAtLeast(0)

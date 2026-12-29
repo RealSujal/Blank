@@ -20,11 +20,10 @@ data class AudioSource(
     val version: String = "",
     val enabled: Boolean = true,
     val tier: String = "auto",
-    val tidalRelay: Boolean = false,
     val strictFlac: Boolean = false,
 ) {
     val isMuzo: Boolean get() = name.equals("Muzo Data", true) || name.equals("Muzo", true)
-    fun json() = jsonOf("secret" to secret, "name" to name, "version" to version, "enabled" to enabled, "tier" to tier, "tidalRelay" to tidalRelay, "strictFlac" to strictFlac)
+    fun json() = jsonOf("secret" to secret, "name" to name, "version" to version, "enabled" to enabled, "tier" to tier, "strictFlac" to strictFlac)
 }
 
 /** Accent: from the album art, a fixed color, or Material You (Android 12+ wallpaper colors). */
@@ -225,10 +224,10 @@ data class Settings(
                 youtubePosition = j.int("youtubePosition", Int.MAX_VALUE),
                 jioPosition = j.int("jioPosition", Int.MAX_VALUE),
                 jioSaavn = j.bool("jioSaavn", true),
-                audioSources = j["audioSources"].arr.map {
-                    AudioSource(it.str("secret"), it.str("name"), it.str("version"), it.bool("enabled", true), it.str("tier", "auto"), it.bool("tidalRelay", false), it.bool("strictFlac", false))
+                audioSources = j["audioSources"].arr.filterNot { it.bool("tidalRelay", false) || it.bool("clashgram", false) || it.str("name").equals("Clashgram", true) }.map {
+                    AudioSource(it.str("secret"), it.str("name"), it.str("version"), it.bool("enabled", true), it.str("tier", "auto"), it.bool("strictFlac", false))
                 }.filter { it.secret.isNotBlank() }.ifEmpty {
-                    listOfNotNull(j.str("audioAddonSecret").takeIf { it.isNotBlank() }?.let { AudioSource(it) })
+                    if (j["audioSources"].arr.isNotEmpty()) emptyList() else listOfNotNull(j.str("audioAddonSecret").takeIf { it.isNotBlank() }?.let { AudioSource(it) })
                 }.let { sources ->
                     // Promote an existing Muzo installation once. Later user reordering always wins.
                     if (j.int("sourceOrderVersion") == 0) sources.sortedByDescending { it.isMuzo }

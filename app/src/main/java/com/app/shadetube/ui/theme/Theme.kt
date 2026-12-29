@@ -104,6 +104,11 @@ data class ShadeExtras(
     }
 }
 
+internal fun lightAccent(color: Color): Color {
+    val tone = color.toOklch()
+    return tone.copy(l = tone.l.coerceAtMost(.48f)).gamutMapped().toColor()
+}
+
 val LocalArtworkColor = androidx.compose.runtime.compositionLocalOf { Color(0xffff5050) }
 val LocalShadeAccent = staticCompositionLocalOf { ShadeAccent.from(clampAccent(BrandAmber, true, ShadeDark.accentFallback), ShadeDark.surface1) }
 val LocalShadeExtras = staticCompositionLocalOf { ShadeExtras.dark() }
@@ -180,7 +185,11 @@ fun ShadeTubeThemeOf(
         animationSpec = if (reduceMotion) snap() else tween(ShadeMotion.ACCENT_SHIFT, easing = FastOutSlowInEasing),
         label = "accent",
     )
-    val control = animated
+    // Pastel artwork works on dark backgrounds. Preserve hue on paper while
+    // giving labels and icons enough contrast even during accent transitions.
+    val control = remember(animated, darkTheme) {
+        if (darkTheme) animated else lightAccent(animated)
+    }
     val accent = remember(control, extras) { ShadeAccent.from(control, extras.surface1) }
     val scheme = remember(accent, extras) { colorScheme(accent, extras) }
 

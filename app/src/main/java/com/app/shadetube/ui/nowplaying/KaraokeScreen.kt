@@ -1,5 +1,6 @@
 package com.app.shadetube.ui.nowplaying
 
+import com.app.shadetube.ui.theme.ShadeTheme
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -59,7 +60,6 @@ import com.app.shadetube.ui.components.PlayPauseButton
 import com.app.shadetube.ui.components.SeekBar
 import com.app.shadetube.ui.components.ShadeIconButton
 import com.app.shadetube.ui.theme.ShadeMotion
-import com.app.shadetube.ui.theme.ShadeTheme
 import kotlinx.coroutines.delay
 import kotlin.math.floor
 
@@ -177,9 +177,9 @@ internal fun KaraokeLine(line: LyricLine, endMs: Int, compact: Boolean = false, 
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val text = line.text.ifBlank { "♪" }
     Box {
-        Text(text, style = style, color = if (compact) androidx.compose.ui.graphics.Color.White.copy(alpha = .45f) else x.text3, maxLines = limit, textAlign = align, onTextLayout = { layout = it })
+        Text(text, style = style, color = if (compact) ShadeTheme.extras.text1.copy(alpha = .45f) else x.text3, maxLines = limit, textAlign = align, onTextLayout = { layout = it })
         Text(
-            text, style = style, color = if (compact) androidx.compose.ui.graphics.Color.White else accent.accent, maxLines = limit, textAlign = align,
+            text, style = style, color = if (compact) ShadeTheme.extras.text1 else accent.accent, maxLines = limit, textAlign = align,
             modifier = Modifier.drawWithContent {
                 val l = layout ?: return@drawWithContent
                 val chars = sungChars(line, endMs, clock()).coerceIn(0f, text.length.toFloat())

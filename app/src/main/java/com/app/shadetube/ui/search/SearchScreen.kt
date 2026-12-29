@@ -109,6 +109,7 @@ import com.app.shadetube.ui.theme.ShadeTubeThemeOf
 fun SearchScreen(contentPadding: PaddingValues) {
     val vm: SearchViewModel = viewModel()
     val nav = LocalNavigator.current
+    LaunchedEffect(vm) { vm.discover() }
     LaunchedEffect(nav.pendingSearch) {
         val query = nav.pendingSearch ?: return@LaunchedEffect
         vm.closeGenre()
@@ -146,6 +147,7 @@ fun SearchScreen(contentPadding: PaddingValues) {
             onRemoveRecent = vm::removeRecent,
             onClearRecent = vm::clearRecent,
             onGenre = vm::openGenre,
+            more = vm::more, signedIn = com.app.shadetube.AppGraph.account.loggedIn,
             onCloseGenre = vm::closeGenre,
             onTab = vm::selectTab,
             onRetry = vm::retry,
@@ -176,6 +178,8 @@ class SearchActions(
     val onRecent: (String) -> Unit = {},
     val onRemoveRecent: (String) -> Unit = {},
     val onClearRecent: () -> Unit = {},
+    val more: (ResultsState.Ready, SearchResultTab) -> Unit = { _, _ -> },
+    val signedIn: Boolean = false,
     val onGenre: (Genre) -> Unit = {},
     val onCloseGenre: () -> Unit = {},
     val onTab: (SearchResultTab) -> Unit = {},
@@ -311,6 +315,24 @@ private fun BrowseContent(state: SearchUiState, recent: List<String>, a: SearchA
                     }
                 }
             }
+            if (a.signedIn) {
+                item { SectionHeader("Explore Spotify", Modifier.padding(top = 18.dp)) }
+                items(listOf("New Music Friday", "Discover Weekly", "Top 50 India", "RapCaviar", "Chill Hits", "Indie India").chunked(2)) { pair ->
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        pair.forEach { title ->
+                            Text(title, Modifier.weight(1f).background(x.surface2, androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+                                .clickable { a.onRecent(title); a.onTab(SearchResultTab.Playlists) }.padding(14.dp), color = x.text1)
+                        }
+                    }
+                }
+                state.discovery.forEach { shelf ->
+                    val cards = shelf.items.mapNotNull { com.app.shadetube.library.HomeRepository.shelfCard(it) }.distinctBy { it.destination }
+                    if (cards.isNotEmpty()) {
+                        item { SectionHeader(shelf.title, Modifier.padding(top = 20.dp)) }
+                        item { CardStrip(cards, 124.dp, { a.onOpen(it.destination) }) }
+                    }
+                }
+            } else {
             item(key = "genres-h") {
                 SectionHeader(
                     stringResource(R.string.search_browse), Modifier.padding(top = 20.dp),
@@ -321,6 +343,7 @@ private fun BrowseContent(state: SearchUiState, recent: List<String>, a: SearchA
                 Row(Modifier.padding(horizontal = 20.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     row.forEach { g -> GenreTile(g, { a.onGenre(g) }, Modifier.width(tileW)) }
                 }
+            }
             }
         }
     }
@@ -557,6 +580,16 @@ private fun ResultsContent(state: SearchUiState, now: NowPlayingState, a: Search
                         SearchResultTab.Playlists -> cardRows(playlistCards(r.results.playlists), a)
                         SearchResultTab.Podcasts -> podcasts(r.podcasts, a)
                     }
+                    val podcastsTab = state.tab == SearchResultTab.Podcasts
+                    val canPage = if (podcastsTab) r.podcastLimit < 200 && r.podcasts.size >= r.podcastLimit
+                        else a.signedIn && !r.exhausted
+                    if (!r.loading && canPage) item(key = "more-results") {
+                        if (r.pageError) androidx.compose.material3.TextButton({ a.more(r, state.tab) }) { Text("Retry") }
+                        else {
+                            LaunchedEffect(r.offset, r.podcastLimit, state.tab) { a.more(r, state.tab) }
+                            androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+                        }
+                    }
                 }
             }
         }
@@ -639,7 +672,7 @@ private fun LazyListScope.allTab(r: ResultsState.Ready, now: NowPlayingState, a:
                 onAction = { a.onTab(SearchResultTab.Songs) },
             )
         }
-        songs(res.tracks, SearchRepository.ALL_TAB_TRACKS, now, a, start = start)
+        songs(res.tracks, Int.MAX_VALUE, now, a, start = start)
     }
     strip("artists", artistCards(res.artists), 96, R.string.search_tab_artists, SearchResultTab.Artists, a)
     strip("albums", albumCards(res.albums), 132, R.string.search_tab_albums, SearchResultTab.Albums, a)

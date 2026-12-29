@@ -62,16 +62,14 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private val coral = Color(0xffff756e)
-private val panel = Color(0xff131315)
-private val muted = Color(0xffaba7aa)
+private val coral: Color @Composable get() = if (ShadeTheme.extras.isDark) Color(0xffff756e) else Color(0xffae302a)
 
 @Composable
 private fun PresetPill(label: String, selected: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(50)
-    Text(label, Modifier.clip(shape).background(if (selected) Color(0xff28282b) else Color.Transparent)
-        .border(1.dp, Color(0xff424144), shape).clickable(onClick = onClick)
-        .padding(horizontal = 13.dp, vertical = 6.dp), color = Color.White, fontSize = 14.sp)
+    Text(label, Modifier.clip(shape).background(if (selected) ShadeTheme.extras.surface3 else Color.Transparent)
+        .border(1.dp, ShadeTheme.extras.outline, shape).clickable(onClick = onClick)
+        .padding(horizontal = 13.dp, vertical = 6.dp), color = ShadeTheme.extras.text1, fontSize = 14.sp)
 }
 
 private const val CUSTOM = "custom"
@@ -151,7 +149,7 @@ fun EqualizerScreen(contentPadding: PaddingValues) {
         }
         item(key = "presets") {
             val first = listOf("flat", "bass", "bass-cut", "treble", "vocal", "hiphop", "electronic")
-            LazyRow(Modifier.background(Color(0xff09090b)), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+            LazyRow(Modifier.background(x.surface0), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (s.eqPreset == CUSTOM) item(key = CUSTOM) { PresetPill(stringResource(R.string.eq_preset_custom), true) {} }
                 items(EqMath.presets.sortedBy { first.indexOf(it.id).takeIf { i -> i >= 0 } ?: 99 }, key = { it.id }) { p ->
@@ -164,7 +162,7 @@ fun EqualizerScreen(contentPadding: PaddingValues) {
         item(key = "curve") {
             val shape = RoundedCornerShape(14.dp)
             Column(Modifier.padding(horizontal = 14.dp, vertical = 14.dp).clip(shape)
-                .background(panel).border(1.dp, Color(0xff323235), shape).padding(6.dp)) {
+                .background(x.surface1).border(1.dp, x.outlineVariant, shape).padding(6.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                     EqCurve(
                         gains = gains,
@@ -172,7 +170,7 @@ fun EqualizerScreen(contentPadding: PaddingValues) {
                         onBandChange = ::setBand,
                         modifier = Modifier.weight(1f),
                     )
-                    Spacer(Modifier.padding(top = 12.dp).width(1.dp).height(202.dp).background(Color(0xff303033)))
+                    Spacer(Modifier.padding(top = 12.dp).width(1.dp).height(202.dp).background(x.outlineVariant))
                     PreampSlider(
                         valueDb = s.eqPreampDb,
                         enabled = s.eqEnabled,
@@ -203,9 +201,9 @@ internal fun EqCurve(
     val current by rememberUpdatedState(gains)
     val onChange by rememberUpdatedState(onBandChange)
     var active by remember { mutableIntStateOf(-1) }
-    val lineColor = if (enabled) coral else muted
+    val lineColor = if (enabled) coral else x.text2
     val fillColor = Brush.verticalGradient(listOf(lineColor.copy(alpha = .42f), Color.Transparent), endY = with(androidx.compose.ui.platform.LocalDensity.current) { 184.dp.toPx() })
-    val labelStyle = TextStyle(fontSize = 10.sp, color = muted)
+    val labelStyle = TextStyle(fontSize = 10.sp, color = x.text2)
     val valueStyle = TextStyle(fontSize = 10.sp, color = lineColor)
     val cd = stringResource(R.string.settings_eq_curve_cd, gains.joinToString(", ") { dbLabel(it) })
     Canvas(
@@ -254,11 +252,11 @@ internal fun EqCurve(
         fun yOf(db: Float) = pad + h * (EQ_MAX_GAIN_DB - db) / (2 * EQ_MAX_GAIN_DB)
 
         // Panel + grid: 0 dB, ±6, ±12; band verticals.
-        drawRoundRect(panel, size = Size(size.width, plotH), cornerRadius = CornerRadius(12.dp.toPx()))
+        drawRoundRect(x.surface1, size = Size(size.width, plotH), cornerRadius = CornerRadius(12.dp.toPx()))
         for (db in listOf(-12f, -6f, 0f, 6f, 12f)) {
-            drawLine(if (db == 0f) Color(0xff555558) else Color(0xff2d2d30), Offset(pad, yOf(db)), Offset(pad + w, yOf(db)), strokeWidth = 1.dp.toPx())
+            drawLine(if (db == 0f) x.outline else x.outlineVariant, Offset(pad, yOf(db)), Offset(pad + w, yOf(db)), strokeWidth = 1.dp.toPx())
         }
-        for (i in 0 until EQ_BANDS) drawLine(Color(0xff2d2d30), Offset(xOf(i), pad), Offset(xOf(i), pad + h), strokeWidth = 1f)
+        for (i in 0 until EQ_BANDS) drawLine(x.outlineVariant, Offset(xOf(i), pad), Offset(xOf(i), pad + h), strokeWidth = 1f)
 
         // Catmull-Rom through the handles.
         val pts = List(EQ_BANDS) { Offset(xOf(it), yOf(gains.getOrElse(it) { 0f })) }
@@ -285,7 +283,7 @@ internal fun EqCurve(
         pts.forEachIndexed { i, p ->
             val r = (if (i == active) 8.dp else 5.5.dp).toPx()
             drawCircle(Brush.radialGradient(listOf(lineColor.copy(alpha = .32f), Color.Transparent), p, r * 3), r * 3, p)
-            drawCircle(panel, r, p)
+            drawCircle(x.surface1, r, p)
             drawCircle(lineColor, r, p, style = Stroke(1.5.dp.toPx()))
             drawCircle(lineColor, r * .54f, p)
         }
@@ -314,7 +312,7 @@ private fun DrawScope.drawBandLabels(
 internal fun PreampSlider(valueDb: Float, enabled: Boolean, onChange: (Float) -> Unit, modifier: Modifier = Modifier) {
     val x = ShadeTheme.extras
     val current by rememberUpdatedState(onChange)
-    val color = if (enabled) coral else muted
+    val color = if (enabled) coral else x.text2
     val title = stringResource(R.string.eq_preamp)
     Column(modifier.width(46.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Canvas(
@@ -346,7 +344,7 @@ internal fun PreampSlider(valueDb: Float, enabled: Boolean, onChange: (Float) ->
             val cx = size.width / 2
             fun yOf(db: Float) = pad + h * (EQ_MAX_GAIN_DB - db) / (2 * EQ_MAX_GAIN_DB)
             val track = 4.dp.toPx()
-            drawRoundRect(Color(0xff29292b), Offset(cx - track / 2, pad), Size(track, h), CornerRadius(track / 2))
+            drawRoundRect(x.outlineVariant, Offset(cx - track / 2, pad), Size(track, h), CornerRadius(track / 2))
             val y0 = yOf(0f)
             val yv = yOf(valueDb)
             drawRect(color, Offset(cx - track / 2, minOf(y0, yv)), Size(track, abs(yv - y0)))
@@ -355,7 +353,7 @@ internal fun PreampSlider(valueDb: Float, enabled: Boolean, onChange: (Float) ->
             drawCircle(color, 6.dp.toPx(), Offset(cx, yv))
         }
         Spacer(Modifier.height(6.dp))
-        Text(title, style = ShadeMono.small.copy(fontSize = 10.sp), color = muted, maxLines = 1)
+        Text(title, style = ShadeMono.small.copy(fontSize = 10.sp), color = x.text2, maxLines = 1)
         Text(dbLabel(valueDb), style = ShadeMono.small.copy(fontSize = 10.sp), color = color, maxLines = 1)
     }
 }

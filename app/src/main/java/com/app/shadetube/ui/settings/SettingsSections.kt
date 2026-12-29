@@ -365,7 +365,15 @@ internal fun RadioGroup(options: List<Pair<String, String?>>, selected: Int, onS
 @Composable
 internal fun MiscellaneousSection(vm: SettingsViewModel, contentPadding: PaddingValues) {
     val settings by vm.settings.collectAsStateWithLifecycle()
+    val nav = LocalNavigator.current
     SettingsScaffold("Miscellaneous", contentPadding) {
+        item {
+            SettingsGroupHeader("Library")
+            SettingsCard(padding = 0.dp) {
+                SettingsRow(stringResource(R.string.settings_blocked), subtitle = "Hidden tracks and artists",
+                    chevron = true, onClick = { nav.navigate(Screen.Blocklist) })
+            }
+        }
         item {
             SettingsGroupHeader("Now Playing")
             SettingsCard(padding = 0.dp) {

@@ -1,5 +1,6 @@
 package com.app.shadetube.ui.sheets
 
+import com.app.shadetube.ui.theme.ShadeTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -48,7 +49,7 @@ private suspend fun membership(id: String, t: Track): List<Track> {
 @Composable
 internal fun SavedInSheet(track: Track, dismiss: () -> Unit) {
     val nav = LocalNavigator.current
-    val green = com.app.shadetube.ui.theme.ShadeTheme.accent.accent
+    val green = ShadeTheme.accent.accent
     val targets = remember(track.id) {
         listOf(Playlist(id = LIKES, name = "Liked Songs", countKnown = false)) + AppGraph.playlistActions.addTargets().distinctBy { it.id }
     }
@@ -93,13 +94,13 @@ internal fun SavedInSheet(track: Track, dismiss: () -> Unit) {
             finally { busy = false }
         }
     }
-    ModalBottomSheet(sheetGesturesEnabled = false, dragHandle = null, onDismissRequest = { if (!busy) dismiss() }, containerColor = Color(0xff202020),
-        contentColor = Color.White, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true,
+    ModalBottomSheet(sheetGesturesEnabled = false, dragHandle = null, onDismissRequest = { if (!busy) dismiss() }, containerColor = ShadeTheme.extras.surface1,
+        contentColor = ShadeTheme.extras.text1, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true,
             confirmValueChange = { !busy || it != SheetValue.Hidden })) {
         Column(Modifier.fillMaxHeight(.94f).padding(horizontal = 16.dp).imePadding()) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(onClick = dismiss, enabled = !busy) { Text("Cancel", color = Color.White) }
-                TextButton(onClick = ::save, enabled = !busy) { Text("Done", color = Color.White) }
+                TextButton(onClick = dismiss, enabled = !busy) { Text("Cancel", color = ShadeTheme.extras.text1) }
+                TextButton(onClick = ::save, enabled = !busy) { Text("Done", color = ShadeTheme.extras.text1) }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Saved in", Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 20.sp)
@@ -107,7 +108,7 @@ internal fun SavedInSheet(track: Track, dismiss: () -> Unit) {
                     Text("New playlist", color = green)
                 }
             }
-            if (error.isNotEmpty()) Text(error, color = Color.LightGray)
+            if (error.isNotEmpty()) Text(error, color = ShadeTheme.extras.text2)
             @Composable fun target(p: Playlist) {
                 val entries = known.getValue(p.id).value
                 val saved = !entries.isNullOrEmpty()
@@ -120,11 +121,11 @@ internal fun SavedInSheet(track: Track, dismiss: () -> Unit) {
                     } else Artwork(p.images, 48.dp, kind = ArtworkKind.Playlist)
                     Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                         Text(p.name, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 16.sp)
-                        if (p.countKnown) Text("${p.totalTracks} songs", color = Color.LightGray, fontSize = 13.sp)
+                        if (p.countKnown) Text("${p.totalTracks} songs", color = ShadeTheme.extras.text2, fontSize = 13.sp)
                     }
                     if (entries == null) Text("…") else Box(Modifier.size(24.dp).background(if (checked) green else Color.DarkGray, CircleShape), contentAlignment = Alignment.Center) {
                         ShadeIcon(if (checked) R.drawable.ic_check else R.drawable.ic_plus, if (checked) "Selected" else "Select",
-                            tint = if (checked) Color.Black else Color.White, size = 18.dp)
+                            tint = if (checked) ShadeTheme.accent.onAccent else Color.White, size = 18.dp)
                     }
                 }
             }
@@ -142,7 +143,7 @@ internal fun SavedInSheet(track: Track, dismiss: () -> Unit) {
                 items(results, key = { "playlist:" + it.id }, contentType = { "playlist" }) { target(it) }
             }
             Button(onClick = ::save, enabled = !busy, modifier = Modifier.align(Alignment.CenterHorizontally).padding(8.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = green, contentColor = Color.Black)) {
+                colors = ButtonDefaults.buttonColors(containerColor = green, contentColor = ShadeTheme.accent.onAccent)) {
                 Text(if (busy) "Saving…" else "Done", fontWeight = FontWeight.Bold)
             }
         }

@@ -97,11 +97,11 @@ internal fun AppearanceSection(vm: SettingsViewModel, contentPadding: PaddingVal
         item(key = "g_theme") { SettingsGroupHeader(stringResource(R.string.settings_theme)) }
         item(key = "theme") {
             SettingsCard(padding = 0.dp) {
-                SegmentedPill(
-                    options = listOf(stringResource(R.string.theme_system), stringResource(R.string.theme_dark), stringResource(R.string.theme_light)),
-                    selectedIndex = THEMES.indexOf(s.theme).coerceAtLeast(0),
+                RadioGroup(
+                    options = listOf(stringResource(R.string.theme_system) to null, stringResource(R.string.theme_dark) to null,
+                        stringResource(R.string.theme_light) to null),
+                    selected = THEMES.indexOf(s.theme),
                     onSelect = { i -> vm.change { it.copy(theme = THEMES[i]) } },
-                    modifier = Modifier.padding(horizontal = 20.dp),
                 )
             }
         }

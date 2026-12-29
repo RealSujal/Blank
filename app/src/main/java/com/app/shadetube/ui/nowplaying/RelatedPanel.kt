@@ -1,5 +1,6 @@
 package com.app.shadetube.ui.nowplaying
 
+import com.app.shadetube.ui.theme.ShadeTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -96,7 +97,7 @@ internal fun RelatedPanel(nestedScroll: NestedScrollConnection, bottomPadding: D
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 androidx.compose.material3.Text(stringResource(R.string.settings_autoplay_similar),
-                    modifier = Modifier.weight(1f), color = androidx.compose.ui.graphics.Color.White)
+                    modifier = Modifier.weight(1f), color = ShadeTheme.extras.text1)
                 androidx.compose.material3.Switch(settings.endlessPlayback, onCheckedChange = { enabled ->
                     SettingsStore.update { it.copy(endlessPlayback = enabled) }
                     if (enabled) AppGraph.radio.endlessCheck()

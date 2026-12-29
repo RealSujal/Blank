@@ -108,7 +108,7 @@ fun ProfileScreen(contentPadding: PaddingValues) {
         contentPadding,
         actions = {
             ShadeIconButton(
-                R.drawable.ic_settings, stringResource(R.string.settings_title),
+                R.drawable.ic_profile_gear, stringResource(R.string.settings_title),
                 { nav.navigate(Screen.Settings()) }, tint = x.text1, size = 48.dp,
             )
         },
@@ -137,16 +137,13 @@ fun ProfileScreen(contentPadding: PaddingValues) {
                 chevron = true, onClick = { nav.navigate(Screen.LocalFiles) },
             )
         }
-        item(key = "blocked") {
-            SettingsRow(stringResource(R.string.settings_blocked), icon = R.drawable.ic_block, chevron = true, onClick = { nav.navigate(Screen.Blocklist) })
-        }
         item(key = "g_app") { SettingsGroupHeader(stringResource(R.string.profile_group_app)) }
         item(key = "broadcasts") {
             SettingsRow(stringResource(R.string.nav_broadcast), icon = R.drawable.ic_radio, chevron = true,
                 onClick = { nav.switchTab(com.app.shadetube.ui.nav.Tab.Broadcast) })
         }
         item(key = "settings") {
-            SettingsRow(stringResource(R.string.settings_title), icon = R.drawable.ic_settings, chevron = true, onClick = { nav.navigate(Screen.Settings()) })
+            SettingsRow(stringResource(R.string.settings_title), icon = R.drawable.ic_profile_gear, chevron = true, onClick = { nav.navigate(Screen.Settings()) })
         }
         item(key = "eq") {
             SettingsRow(stringResource(R.string.settings_equalizer), icon = R.drawable.ic_equalizer, chevron = true, onClick = { nav.navigate(Screen.Equalizer) })

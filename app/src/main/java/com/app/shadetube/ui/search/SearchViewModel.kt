@@ -45,7 +45,9 @@ sealed interface ResultsState {
     data object Idle : ResultsState
     data class Loading(val query: String) : ResultsState
     data class Error(val query: String, val message: String) : ResultsState
-    data class Ready(val query: String, val results: SearchResults, val podcasts: List<DirectoryEntry>, val loading: Boolean = false) : ResultsState {
+    data class Ready(val query: String, val results: SearchResults, val podcasts: List<DirectoryEntry>, val loading: Boolean = false,
+        val offset: Int = SearchRepository.RESULT_LIMIT, val podcastLimit: Int = 30,
+        val exhausted: Boolean = false, val paging: Boolean = false, val pageError: Boolean = false) : ResultsState {
         val isEmpty: Boolean
             get() = results.tracks.isEmpty() && results.albums.isEmpty() && results.artists.isEmpty() &&
                 results.playlists.isEmpty() && podcasts.isEmpty()
@@ -64,6 +66,7 @@ data class GenreState(val genre: Genre, val results: GenreResults)
 data class ClipboardLink(val text: String, val hint: LinkHint)
 
 data class SearchUiState(
+    val discovery: List<com.app.shadetube.catalog.Shelf> = emptyList(),
     val text: String = "",
     val input: SearchInput = SearchInput.Browse,
     val results: ResultsState = ResultsState.Idle,
@@ -173,6 +176,44 @@ class SearchViewModel : ViewModel() {
 
     fun clearRecent() {
         viewModelScope.launch { repo.recent.clear() }
+    }
+
+    fun discover() {
+        if (!AppGraph.account.loggedIn || state.value.discovery.isNotEmpty()) return
+        viewModelScope.launch {
+            val shelves = try { AppGraph.account.home() }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { emptyList() }
+            if (AppGraph.account.loggedIn) _state.value = state.value.copy(discovery = shelves)
+        }
+    }
+
+    fun more(r: ResultsState.Ready, tab: SearchResultTab) {
+        if (state.value.results !== r || r.loading || r.paging) return
+        val pending = r.copy(paging = true, pageError = false)
+        _state.value = state.value.copy(results = pending)
+        viewModelScope.launch {
+            val next = try {
+                if (tab == SearchResultTab.Podcasts) {
+                    val limit = (r.podcastLimit + 30).coerceAtMost(200)
+                    val page = AppGraph.podcasts.search(r.query, limit = limit)
+                    r.copy(podcasts = (r.podcasts + page).distinctBy { it.appleId.ifEmpty { it.feedUrl } },
+                        podcastLimit = if (page.size < limit) 200 else limit, pageError = false)
+                } else {
+                    val page = AppGraph.session.api.search(r.query, SearchRepository.RESULT_LIMIT, r.offset)
+                    val old = r.results
+                    val merged = SearchResults(
+                        artists = (old.artists + page.artists).distinctBy { it.id },
+                        albums = (old.albums + page.albums).distinctBy { it.id },
+                        tracks = (old.tracks + page.tracks).distinctBy { it.id },
+                        playlists = (old.playlists + page.playlists).distinctBy { it.id })
+                    r.copy(results = merged, offset = r.offset + SearchRepository.RESULT_LIMIT,
+                        exhausted = merged == old, pageError = false)
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { r.copy(pageError = true) }
+            if (state.value.results === pending) _state.value = state.value.copy(results = next)
+        }
     }
 
     fun selectTab(tab: SearchResultTab) {

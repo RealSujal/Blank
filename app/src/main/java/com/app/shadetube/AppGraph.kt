@@ -295,7 +295,7 @@ object AppGraph {
         playerControls = AppPlayerControls { playback.player }
         enhancer = AppCollectionEnhancer({ playback.smartShuffle }, recommender)
         artists = ArtistRepository(catalog, library, playerControls)
-        collections = CollectionDeps(account, library, catalog, playerControls, enhancer)
+        collections = CollectionDeps(account, library, catalog, playerControls, enhancer, localLibrary.flow)
 
         // Stats, scrobbling, smart lists.
         stats = ListenStatsService()

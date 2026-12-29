@@ -1,5 +1,6 @@
 package com.app.shadetube.ui.settings
 
+import com.app.shadetube.ui.theme.ShadeTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -39,24 +40,24 @@ import com.app.shadetube.playback.CurrentSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-private val green: Color @androidx.compose.runtime.Composable get() = com.app.shadetube.ui.theme.ShadeTheme.accent.accent
-private val card get() = Color(0xFF121110)
+private val green: Color @androidx.compose.runtime.Composable get() = ShadeTheme.accent.accent
+
 private val tiers = listOf("auto", "lossless", "high")
 private val labels = listOf("Use network setting", "Lossless", "High")
 
 @Composable
 private fun Choices(title: String, values: List<String>, selected: Int, dismiss: () -> Unit, choose: (Int) -> Unit) {
     Dialog(onDismissRequest = dismiss) {
-        Column(Modifier.clip(RoundedCornerShape(22.dp)).background(card).verticalScroll(rememberScrollState())) {
-            Text(title, Modifier.align(Alignment.CenterHorizontally).padding(22.dp), Color.White,
+        Column(Modifier.clip(RoundedCornerShape(22.dp)).background(MaterialTheme.colorScheme.surface).verticalScroll(rememberScrollState())) {
+            Text(title, Modifier.align(Alignment.CenterHorizontally).padding(22.dp), MaterialTheme.colorScheme.onSurface,
                 fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             (values + "Cancel").forEachIndexed { i, label ->
-                HorizontalDivider(color = Color.White.copy(alpha = .12f))
+                HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = .12f))
                 Row(Modifier.fillMaxWidth().clickable {
                     dismiss()
                     if (i < values.size) choose(i)
                 }.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(label, Modifier.weight(1f), Color.White, fontSize = 16.sp)
+                    Text(label, Modifier.weight(1f), MaterialTheme.colorScheme.onSurface, fontSize = 16.sp)
                     if (i == selected) Text("✓", color = green, fontSize = 19.sp)
                 }
             }
@@ -104,7 +105,6 @@ internal fun AddonsSection(vm: SettingsViewModel, contentPadding: PaddingValues)
     var edit by remember { mutableStateOf<Int?>(null) }
     var menu by remember { mutableStateOf<Int?>(null) }
     var builtIn by remember { mutableStateOf<String?>(null) }
-    val tidal = sources.indexOfFirst { it.tidalRelay }
     val nav = com.app.shadetube.ui.nav.LocalNavigator.current
     var quality by remember { mutableStateOf<Int?>(null) }
     var remove by remember { mutableStateOf<Int?>(null) }
@@ -159,7 +159,7 @@ internal fun AddonsSection(vm: SettingsViewModel, contentPadding: PaddingValues)
             finally { busy = false }
         }
     }
-    val detail = builtIn ?: selected?.let { if (it.tidalRelay) "Tidal" else it.name }
+    val detail = builtIn ?: selected?.name
     if (detail != null) {
         val close = { builtIn = null; menu = null }
         androidx.activity.compose.BackHandler { close() }
@@ -203,10 +203,6 @@ internal fun AddonsSection(vm: SettingsViewModel, contentPadding: PaddingValues)
                             if (!isMuzo) SettingsRow("Test search", subtitle = health[selected.secret] ?: "Check source availability",
                                 enabled = !busy, onClick = { test(selected) })
                         }
-                        detail == "Tidal" -> {
-                            SettingsRow("Connect your relay", subtitle = "Requires an authorized HTTPS add-on manifest with search and stream support",
-                                chevron = true, enabled = !busy, onClick = { edit = -2 })
-                        }
                         detail == "JioSaavn" -> {
                             SettingsSwitchRow("Enabled", settings.jioSaavn, {
                                 SettingsStore.update { s -> s.copy(jioSaavn = it) }
@@ -228,11 +224,10 @@ internal fun AddonsSection(vm: SettingsViewModel, contentPadding: PaddingValues)
                 SettingsCard {
                     Text(when {
                         isMuzo -> "Blank checks Muzo only for a requested lossless track. Failed or exhausted lookups fall through to your next enabled source. Credits are shared with other apps using this account."
-                        selected?.tidalRelay == true || builtIn == "Tidal" -> "Use your own compatible Tidal relay. It receives song and artist searches and returns direct stream links. Lossless depends on the relay and recording. Blank does not include a Tidal account."
                         selected != null -> "This add-on receives song and artist searches. Blank checks the version and duration before requesting a stream."
-                        detail == "JioSaavn" -> "Spotify tracks are matched through saavn.sumit.co. Audio comes from aac.saavncdn.com. Normal skips this source."
+                        detail == "JioSaavn" -> "Blank searches JioSaavn directly and sends matching IDs to saavn.sumit.co for playback links. Audio comes from aac.saavncdn.com. Normal skips this source."
                         else -> "YouTube follows your play order. High prefers AAC and Normal prefers Opus. Neither is lossless."
-                    }, color = com.app.shadetube.ui.theme.ShadeTheme.extras.text2)
+                    }, color = ShadeTheme.extras.text2)
                 }
                 if (message.isNotEmpty()) SettingsNote(message)
                 if (selected != null) {
@@ -256,15 +251,12 @@ internal fun AddonsSection(vm: SettingsViewModel, contentPadding: PaddingValues)
                     SettingsRow("Muzo", subtitle = "Connect for lossless playback", chevron = true, onClick = { builtIn = "Muzo" })
                     SettingsDivider()
                 }
-                if (tidal < 0) {
-                    SettingsRow("Tidal", chevron = true, onClick = { builtIn = "Tidal" })
-                    SettingsDivider()
-                }
+
                 ordered.forEachIndexed { i, source ->
                     key(source.secret) {
                         if (i > 0) SettingsDivider()
                         var dy by remember { mutableFloatStateOf(0f) }
-                        val label = if (source.tidalRelay) "Tidal" else source.name
+                        val label = source.name
                         Row(Modifier.fillMaxWidth().height(64.dp).zIndex(if (dy == 0f) 0f else 1f)
                             .graphicsLayer { translationY = dy }
                             .background(MaterialTheme.colorScheme.surface).padding(start = 16.dp),
@@ -314,7 +306,7 @@ internal fun AddonsSection(vm: SettingsViewModel, contentPadding: PaddingValues)
     }
     edit?.let { index ->
         var input by remember { mutableStateOf("") }
-        AlertDialog(onDismissRequest = { edit = null }, title = { Text(if (index == -3) "Connect Muzo" else if (index == -2) "Connect Tidal relay" else if (index < 0) "Add an addon" else "Replace source URL") },
+        AlertDialog(onDismissRequest = { edit = null }, title = { Text(if (index == -3) "Connect Muzo" else if (index < 0) "Add an addon" else "Replace source URL") },
             text = {
                 Column {
                     Text("Use a trusted HTTPS source. It receives song titles and artist names.")
@@ -343,14 +335,13 @@ internal fun AddonsSection(vm: SettingsViewModel, contentPadding: PaddingValues)
                             message = ""
                             return@launch
                         }
-                        val relay = index == -2 || sources.getOrNull(index)?.tidalRelay == true
-                        val source = if (relay) result.copy(name = "Tidal", tidalRelay = true) else result
-                        if (index < 0) save(if (source.isMuzo || relay) listOf(source) + sources else sources + source)
-                        else replace(index, source.copy(enabled = sources[index].enabled, tier = sources[index].tier))
+
+                        if (index < 0) save(sources + result)
+                        else replace(index, result.copy(enabled = sources[index].enabled, tier = sources[index].tier))
                         builtIn = null
                         menu = null
-                            message = ""
-                            test(source)
+                        message = ""
+                        test(result)
                         } catch (e: CancellationException) { throw e }
                         catch (_: Exception) { message = "Could not validate this source. Check the URL and try again." }
                         finally { busy = false }

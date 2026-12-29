@@ -1,5 +1,6 @@
 package com.app.shadetube.ui.nowplaying
 
+import com.app.shadetube.ui.theme.ShadeTheme
 import com.app.shadetube.ui.nav.Screen
 import com.app.shadetube.library.CollectionKind
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -44,7 +45,6 @@ import com.app.shadetube.ui.components.PlayPauseButton
 import com.app.shadetube.ui.components.ShadeIcon
 import com.app.shadetube.ui.components.ShadeIconButton
 import com.app.shadetube.ui.theme.ShadeMono
-import com.app.shadetube.ui.theme.ShadeTheme
 import java.util.Locale
 
 /** Top bar 48: chevron-down 48 · centered overline 11 + 13/600 context name · more 48. */
@@ -76,11 +76,11 @@ internal fun NowPlayingTopBar(overline: String, name: String, onCollapse: () -> 
             Text(
                 overline,
                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, letterSpacing = 0.sp),
-                color = androidx.compose.ui.graphics.Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                color = ShadeTheme.extras.text1, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             if (name.isNotEmpty()) {
                 Text(
-                    name, style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp), color = androidx.compose.ui.graphics.Color.White,
+                    name, style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp), color = ShadeTheme.extras.text1,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
                 )
             }
@@ -121,7 +121,7 @@ internal fun TransportRow(
             val player = com.app.shadetube.AppGraph.player
             val queue = player.queue.collectAsState().value
             ShadeIconButton(R.drawable.ic_shuffle, "Shuffle", { player.setShuffle(!queue.shuffle) },
-                tint = if (queue.shuffle) com.app.shadetube.ui.theme.ShadeTheme.accent.accent else x.text1, size = 44.dp)
+                tint = if (queue.shuffle) ShadeTheme.accent.accent else x.text1, size = 44.dp)
         }
         ShadeIconButton(R.drawable.ic_prev, stringResource(R.string.player_prev_cd), onPrev, tint = x.text1, size = 56.dp, iconSize = 36.dp)
         Box(contentAlignment = Alignment.Center) {

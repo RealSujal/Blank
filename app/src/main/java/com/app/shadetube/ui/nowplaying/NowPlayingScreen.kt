@@ -1,5 +1,6 @@
 package com.app.shadetube.ui.nowplaying
 
+import com.app.shadetube.ui.theme.ShadeTheme
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -112,7 +113,6 @@ import com.app.shadetube.ui.sheets.TrackLinks
 import com.app.shadetube.ui.theme.ShadeMotion
 import com.app.shadetube.ui.theme.ShadeRadius
 import com.app.shadetube.ui.theme.ShadeTextStyles
-import com.app.shadetube.ui.theme.ShadeTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import com.app.shadetube.ui.components.SheetMenuRow
@@ -277,7 +277,7 @@ fun NowPlayingScreen(panel: NowPlayingPanel, panelRequest: Int, onClose: () -> U
                 )))
             }
         } else Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-            listOf(com.app.shadetube.ui.theme.LocalArtworkColor.current.copy(alpha = .42f), Color(0xff0e0d0c)))))
+            listOf(com.app.shadetube.ui.theme.LocalArtworkColor.current.copy(alpha = .42f), ShadeTheme.extras.surface0))))
 
         if (f > 0.02f) {
             FullPlayer(
@@ -562,18 +562,18 @@ private fun FullPlayer(
             Column(Modifier.weight(1f)) {
                 Text(t.name, Modifier.clickable(enabled = t.album.id.isNotBlank() && kind == ItemKind.Song) {
                     nav.navigate(Screen.Collection(com.app.shadetube.library.CollectionKind.Album, t.album.id))
-                }, style = ShadeTextStyles.nowPlayingTitle.copy(fontSize = 24.sp, lineHeight = 27.sp), color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }, style = ShadeTextStyles.nowPlayingTitle.copy(fontSize = 24.sp, lineHeight = 27.sp), color = ShadeTheme.extras.text1, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val sub = if (station && liveTitle.isNotEmpty()) liveTitle else if (kind == ItemKind.Song) t.artistLine else NowPlayingTexts.artistAlbum(t)
                 if (sub.isNotEmpty()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (t.explicitContent) {
-                            com.app.shadetube.ui.components.ShadeIcon(R.drawable.ic_explicit, androidx.compose.ui.res.stringResource(R.string.track_explicit_cd), tint = Color.White.copy(alpha = .68f), size = 16.dp)
+                            com.app.shadetube.ui.components.ShadeIcon(R.drawable.ic_explicit, androidx.compose.ui.res.stringResource(R.string.track_explicit_cd), tint = ShadeTheme.extras.text1.copy(alpha = .68f), size = 16.dp)
                             Spacer(Modifier.width(5.dp))
                         }
                         Text(
                             sub, Modifier.clickable(enabled = kind == ItemKind.Song && t.artists.any { it.id.isNotBlank() }) {
                                 t.artists.firstOrNull { it.id.isNotBlank() }?.let { nav.navigate(Screen.Artist(it.id)) }
-                            }, style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = .68f),
+                            }, style = MaterialTheme.typography.bodyLarge, color = ShadeTheme.extras.text1.copy(alpha = .68f),
                             maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                     }
@@ -584,13 +584,13 @@ private fun FullPlayer(
                 if (picker) com.app.shadetube.ui.sheets.SavedInSheet(t) { picker = false }
                 val toggle = { picker = true }
                 Box(Modifier.size(48.dp).clickable(onClick = toggle), contentAlignment = Alignment.Center) {
-                    val green = com.app.shadetube.ui.theme.ShadeTheme.accent.accent
+                    val green = ShadeTheme.accent.accent
                     val circle = androidx.compose.foundation.shape.CircleShape
-                    val disc = if (liked) Modifier.background(green, circle) else Modifier.border(2.dp, Color.White, circle)
+                    val disc = if (liked) Modifier.background(green, circle) else Modifier.border(2.dp, ShadeTheme.extras.text1, circle)
                     Box(disc.size(28.dp), contentAlignment = Alignment.Center) {
                         com.app.shadetube.ui.components.ShadeIcon(if (liked) R.drawable.ic_check else R.drawable.ic_plus,
                             "Saved in",
-                            tint = if (liked) Color.Black else Color.White, size = 19.dp)
+                            tint = if (liked) ShadeTheme.accent.onAccent else ShadeTheme.extras.text1, size = 19.dp)
                     }
                 }
             }
@@ -822,7 +822,7 @@ private fun LyricPeek(id: String, open: () -> Unit) {
                     repeat(3) { dot ->
                         val alpha by androidx.compose.animation.core.animateFloatAsState(
                             if (dot <= step) 1f else .35f, label = "Waiting for lyrics")
-                        Text("• ", color = Color.White.copy(alpha = alpha), style = MaterialTheme.typography.headlineMedium)
+                        Text("• ", color = ShadeTheme.extras.text1.copy(alpha = alpha), style = MaterialTheme.typography.headlineMedium)
                     }
                 }
             }
@@ -840,7 +840,7 @@ private fun LyricPeek(id: String, open: () -> Unit) {
             Column(Modifier.fillMaxWidth()) {
                 val line = lines.getOrNull(i)
                 if (line != null && line.text.isNotBlank()) {
-                    if (reduce) Text(line.text, color = Color.White, maxLines = 2)
+                    if (reduce) Text(line.text, color = ShadeTheme.extras.text1, maxLines = 2)
                     else KaraokeLine(line, lineEndMs(lines, i), compact = true) {
                         com.app.shadetube.lyrics.LyricsTimeline.clockMs(smooth.value, extra, offset)
                     }

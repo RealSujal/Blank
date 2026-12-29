@@ -52,7 +52,7 @@ internal object AudioAddon {
     fun manifestUrl(value: String): HttpUrl? {
         if (value.length > 4096) return null
         val url = publicHttps(value.trim()) ?: return null
-        if (url.fragment != null) return null
+        if (url.host == "addons.clashgram.org" || url.fragment != null) return null
         if (url.encodedPath.endsWith(".json", ignoreCase = true)) return url
         return url.newBuilder()
             .encodedPath(url.encodedPath.trimEnd('/') + "/manifest.json")
@@ -124,30 +124,67 @@ internal object AudioAddon {
 
     private suspend fun saavn(track: Track): DirectStream? {
         if (track.name.isBlank() || track.artistLine.isBlank() || track.durationMs <= 0) return null
-        val url = "https://saavn.sumit.co/api/search/songs".toHttpUrlOrNull()!!.newBuilder()
-            .addQueryParameter("query", baseTitle(track.name) + " " + track.artists.first().name)
-            .addQueryParameter("limit", "8").build()
-        val key = track.id + "|" + track.durationMs
+        val url = "https://www.jiosaavn.com/api.php".toHttpUrlOrNull()!!.newBuilder()
+            .addQueryParameter("__call", "search.getResults")
+            .addQueryParameter("_format", "json").addQueryParameter("_marker", "0")
+            .addQueryParameter("api_version", "4").addQueryParameter("ctx", "android")
+            .addQueryParameter("q", baseTitle(track.name) + " " + track.artists.first().name)
+            .addQueryParameter("p", "1").addQueryParameter("n", "10").build()
+        val key = track.id + "|" + track.durationMs + "|" + track.name + "|" + track.artistLine
         if ((synchronized(saavnMisses) { saavnMisses[key] } ?: Long.MIN_VALUE) > System.nanoTime()) return null
-        val match = saavnMatch(read(url), track)
+        val catalog = read(url)
+        if (!catalog["results"].isArray) throw SourceFailure("Invalid JioSaavn catalog response")
+        val ids = saavnIds(catalog, track)
+        val match = if (ids.isEmpty()) null else {
+            val details = "https://saavn.sumit.co/api/songs".toHttpUrlOrNull()!!.newBuilder()
+                .addQueryParameter("ids", ids.keys.joinToString(",")).build()
+            val result = read(details)
+            if (!result["data"].isArray) throw SourceFailure("Invalid JioSaavn song response")
+            saavnMatch(result, track, ids)
+        }
         if (match == null) synchronized(saavnMisses) { saavnMisses[key] = System.nanoTime() + 10_000_000_000L }
         return match
     }
 
-    internal fun saavnMatch(json: JsonElement, track: Track): DirectStream? {
-        val rows = json["data"]["results"].arr.ifEmpty { json["results"].arr }.take(8)
+    // Query the catalog once, then resolve only matching IDs in one batch.
+    internal fun saavnIds(json: JsonElement, track: Track): Map<String, Boolean> =
+        json["results"].arr.take(10).mapNotNull { row ->
+            val info = row["more_info"]
+            val id = row.str("id")
+            if (!id.matches(Regex("[a-zA-Z0-9_-]{8}"))) return@mapNotNull null
+            val credits = info["artistMap"]
+            val artist = (credits["primary_artists"].arr + credits["featured_artists"].arr)
+                .map { it.str("name") }.filter(String::isNotBlank).distinct().joinToString(", ")
+            val candidate = com.app.shadetube.core.jsonOf("id" to id,
+                "title" to row.str("title").replace("&amp;", "&").replace("&#039;", "'"),
+                "artist" to artist.replace("&amp;", "&"), "duration" to info.long("duration"))
+            if (bestId(listOf(candidate), track) == null) null else id to info.bool("320kbps")
+        }.sortedByDescending { it.second }.distinctBy { it.first }.take(3).toMap()
+
+    internal fun saavnMatch(json: JsonElement, track: Track, ids: Map<String, Boolean>? = null): DirectStream? {
+        val rows = if (ids != null) json["data"].arr.filter { it.str("id") in ids }.take(3)
+            else json["data"]["results"].arr.ifEmpty { json["results"].arr }.take(8)
         val candidates = rows.mapIndexed { i, row ->
-            val artist = row["artists"]["primary"].arr.joinToString(", ") { it.str("name") }.ifBlank { row.str("primaryArtists") }
+            val artist = (row["artists"]["primary"].arr + row["artists"]["featured"].arr)
+                .map { it.str("name") }.filter(String::isNotBlank).distinct().joinToString(", ")
+                .ifBlank { listOf(row.str("primaryArtists"), row.str("featuredArtists")).filter(String::isNotBlank).joinToString(", ") }
             com.app.shadetube.core.jsonOf("id" to i.toString(), "title" to row.str("name").replace("&amp;", "&"),
                 "artist" to artist, "duration" to row.long("duration"))
         }
-        val i = bestId(candidates, track)?.toIntOrNull() ?: return null
-        val links = rows[i]["downloadUrl"].arr
+        // A single release can be missing audio or carry only the lower rendition.
+        // Rank playable rows within each tier without issuing another search.
         for (tier in listOf("320kbps", "160kbps")) {
-            val link = links.firstOrNull { it.str("quality").replace(" ", "").lowercase() == tier } ?: continue
-            val raw = link.str("url").ifBlank { link.str("link") }
-            val url = publicHttps(raw) ?: continue
-            if (url.host == "aac.saavncdn.com" && url.port == 443) return DirectStream(url.toString())
+            val playable = rows.mapIndexedNotNull { index, row ->
+                if (tier == "320kbps" && ids?.get(row.str("id")) == false) return@mapIndexedNotNull null
+                val url = row["downloadUrl"].arr.firstNotNullOfOrNull { link ->
+                    if (link.str("quality").replace(" ", "").lowercase() != tier) return@firstNotNullOfOrNull null
+                    publicHttps(link.str("url").ifBlank { link.str("link") })
+                        ?.takeIf { it.host == "aac.saavncdn.com" && it.port == 443 }
+                } ?: return@mapIndexedNotNull null
+                index to url
+            }.toMap()
+            val id = bestId(playable.keys.map { candidates[it] }, track)?.toIntOrNull() ?: continue
+            return DirectStream(playable.getValue(id).toString())
         }
         return null
     }
@@ -332,7 +369,7 @@ internal object AudioAddon {
                     (preferred != null || source.tier != "high")) continue
                 val requestTier = if (source.strictFlac && tier == "lossless") "strict" else tier
                 // Reserve time for the built-in AAC fallback if the preferred source stalls.
-                val budget = (3400L / active.size).coerceAtLeast(1500L)
+                val budget = if (source.secret == JIO) 3200L else (3400L / active.size).coerceAtLeast(1500L)
                 val stream = try {
                     val response = withTimeoutOrNull(budget) {
                         Result.success(if (lookup != null) lookup(source.secret, track, requestTier)
@@ -422,7 +459,8 @@ internal object AudioAddon {
             if (manifest.host == Muzo.HOST) return null
             if (first == track.artistLine && baseTitle(track.name) == track.name) return null
             val simpler = endpoint(manifest, "search").addQueryParameter("q", "${baseTitle(track.name)} $first").build()
-            bestId(read(simpler)["tracks"].arr, track) ?: return null
+            val retry = read(simpler)
+            bestId(retry["tracks"].arr, track) ?: return null
         }
         return id
     }

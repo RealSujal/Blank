@@ -124,8 +124,7 @@ private fun SettingsRoot(vm: SettingsViewModel, contentPadding: PaddingValues) {
         SettingsLink(stringResource(R.string.settings_download), "Offline music", R.drawable.ic_download) { open(SettingsSection.Downloads) },
         SettingsLink(stringResource(R.string.settings_local_music), "Folders on this device", R.drawable.ic_folder) { open(SettingsSection.LocalMusic) },
         SettingsLink(stringResource(R.string.settings_equalizer), stringResource(if (s.eqEnabled) R.string.settings_on else R.string.settings_off), R.drawable.ic_equalizer) { nav.navigate(Screen.Equalizer) },
-        SettingsLink(stringResource(R.string.settings_blocked), "Hidden tracks and artists", R.drawable.ic_block) { nav.navigate(Screen.Blocklist) },
-        SettingsLink("Miscellaneous", "Stats for nerds", R.drawable.ic_equalizer) { open(SettingsSection.Miscellaneous) },
+        SettingsLink("Miscellaneous", "Stats for nerds and blocked items", R.drawable.ic_grid) { open(SettingsSection.Miscellaneous) },
         SettingsLink("About & Help", "v${vm.currentVersion} · Updates", R.drawable.ic_info) { open(SettingsSection.About) },
     )
     val matches = rows.filter { (it.title + " " + it.detail).contains(query.trim(), ignoreCase = true) }
