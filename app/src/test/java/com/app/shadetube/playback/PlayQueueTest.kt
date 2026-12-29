@@ -21,6 +21,18 @@ class PlayQueueTest {
         assertEquals(listOf("a", "d", "c"), q.ids())
     }
 
+    @Test fun manualQueuePrecedesContextAndAutoplay() {
+        val q = queue()
+        q.items.addAll(listOf(T("now"), T("album"), T("auto")))
+        q.rebuildOrder(0)
+        q.insertAt(q.manualEnd(), q.manualCopies(listOf(q.items[1])))
+        q.insertAt(q.manualEnd(), q.manualCopies(listOf(T("b"))))
+        assertEquals(listOf("now", "album", "b", "album", "auto"), q.ids())
+        q.pos++
+        q.insertAt(q.manualEnd(), q.manualCopies(listOf(T("c"))))
+        assertEquals(listOf("now", "album", "b", "c", "album", "auto"), q.ids())
+    }
+
     private fun T(id: String, rec: Boolean = false, playable: Boolean = true, name: String = "Track $id") =
         Track(id = id, name = name, artists = listOf(ArtistRef("", "Tester")), durationMs = 1200, recommended = rec, playable = playable)
 

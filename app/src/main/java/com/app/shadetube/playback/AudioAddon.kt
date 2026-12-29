@@ -279,17 +279,6 @@ internal object AudioAddon {
         }
     }
 
-    suspend fun warm(sources: List<AudioSource>, track: Track) {
-        if (cache == null) return
-        val source = sources.firstOrNull { it.enabled && !it.isMuzo && it.secret != JIO && !cooling(it.secret) } ?: return
-        try {
-            withTimeoutOrNull(2000) {
-                val manifest = manifestUrl(AddonSecret.open(source.secret)) ?: return@withTimeoutOrNull
-                if (manifest.host != Muzo.HOST) cachedMatch(manifest, track)
-            }
-        } catch (e: CancellationException) { throw e } catch (_: Exception) { /* speculative */ }
-    }
-
     private fun matchKey(manifest: HttpUrl, track: Track) =
         key(manifest.toString() + "|" + track.id + "|" + track.name + "|" + track.artistLine + "|" + track.durationMs)
 
@@ -345,13 +334,14 @@ internal object AudioAddon {
 
     suspend fun first(sources: List<AudioSource>, track: Track, quality: AudioQuality,
                       preferred: String? = null,
+        preparing: Boolean = false,
         report: (String) -> Unit = {},
         lookup: (suspend (String, Track, String) -> DirectStream?)? = null): Hit? {
         val active = sources.filter { it.enabled && it.secret.isNotBlank() && (preferred == null || preferred == it.secret) }.distinctBy { it.secret }
         if (active.isEmpty()) return null
         // Only retain the match within this resolution. Never cache credentials or stream URLs globally.
         val matches = mutableMapOf<String, String?>()
-        return withTimeoutOrNull(3600L) {
+        return withTimeoutOrNull(if (preparing) 10500L else 3600L) {
             val tiers = when (quality) {
                 AudioQuality.Lossless -> listOf("lossless", "high", "normal")
                 AudioQuality.High -> listOf("high", "normal")
@@ -360,7 +350,7 @@ internal object AudioAddon {
             val timedOut = mutableSetOf<String>()
             for (tier in tiers) for (source in active) {
                 if (source.secret in timedOut) continue
-                if (source.isMuzo && tier != "lossless") continue
+                if (source.isMuzo && (preparing || tier != "lossless")) continue
                 if (source.secret == JIO && tier != "high") continue
                 if (preferred == null && source.tier == "high" && tier == "lossless") continue
                 // A FLAC-only source can otherwise silently substitute a lossy mirror
@@ -369,7 +359,7 @@ internal object AudioAddon {
                     (preferred != null || source.tier != "high")) continue
                 val requestTier = if (source.strictFlac && tier == "lossless") "strict" else tier
                 // Reserve time for the built-in AAC fallback if the preferred source stalls.
-                val budget = if (source.secret == JIO) 3200L else (3400L / active.size).coerceAtLeast(1500L)
+                val budget = if (preparing) 4500L else if (source.secret == JIO) 3200L else (3400L / active.size).coerceAtLeast(1500L)
                 val stream = try {
                     val response = withTimeoutOrNull(budget) {
                         Result.success(if (lookup != null) lookup(source.secret, track, requestTier)

@@ -18,6 +18,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -245,11 +247,50 @@ class HomeRepository(
     @Volatile private var guestCache: Pair<Long, OpenHomeData>? = null
     fun invalidateGuest() { guestCache = null }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     fun feed(): Flow<HomeFeed> = account.state.map { it == SessionState.LoggedIn }.distinctUntilChanged().flatMapLatest { loggedIn ->
         if (loggedIn) {
-            combine(account.library, account.profile, shelfCache.revision) { snap, profile, _ ->
+            val seedCache = linkedMapOf<String, com.app.shadetube.catalog.SearchResults>()
+            val picks = library.history.map { plays ->
+                plays.take(40).filter { it.track.id.startsWith("spotify:track:") }.mapNotNull { it.track.artists.firstOrNull()?.name?.trim()?.takeIf(String::isNotEmpty) }
+                    .distinctBy { it.lowercase() }.take(3)
+            }.distinctUntilChanged().mapLatest { seeds ->
+                val albums = mutableListOf<CardItem>()
+                val stations = mutableListOf<CardItem>()
+                for (seed in seeds) {
+                    val data = seedCache[seed] ?: try {
+                        kotlinx.coroutines.withTimeoutOrNull(3000) { account.search(seed, 10) }?.also {
+                            if (seedCache.size >= 12) seedCache.remove(seedCache.keys.first())
+                            seedCache[seed] = it
+                        } ?: continue
+                    } catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { continue }
+                    val name = seed.lowercase()
+                    albums += data.albums.filter { album -> album.artists.any { it.name.equals(seed, true) } }
+                        .take(3).map { CardItem(CardItem.Kind.Album, it.id, it.name, seed, it.images) }
+                    stations += data.playlists.filter { it.name.contains(name, true) && (it.name.contains("radio", true) || it.name.contains("mix", true)) }
+                        .take(1).map { CardItem(CardItem.Kind.Playlist, it.id, it.name, it.ownerName, it.images) }
+                }
+                listOf(Shelf("Recommended for today", "Blank", albums), Shelf("Recommended Stations", "Blank", stations))
+                    .filter { it.items.isNotEmpty() }
+            }.onStart { emit(emptyList()) }
+            combine(account.library, account.profile, shelfCache.revision, picks) { snap, profile, _, personal ->
+
                 shelfCache.ensure(profile.id)
-                buildSpotify(snap, shelfCache.shelvesFor(profile.id))
+                val original = shelfCache.shelvesFor(profile.id).orEmpty()
+                val history = library.history.value.take(40)
+                val heard = history.map { it.track.album.id }.toSet()
+                val artists = history.mapNotNull { it.track.artists.firstOrNull()?.name }.distinct().take(6)
+                val ranked = personal.map { shelf ->
+                    shelf.copy(items = shelf.items.sortedBy { it.id in heard })
+                } + original.map { shelf ->
+                    if (!shelf.title.contains("recommend", true)) shelf
+                    else shelf.copy(items = shelf.items.sortedBy { item ->
+                        artists.indexOfFirst { it.isNotBlank() && (item.subtitle.contains(it, true) || item.title.contains(it, true)) }
+                            .takeIf { it >= 0 } ?: Int.MAX_VALUE
+                    })
+                }
+                buildSpotify(snap, ranked)
             }
         } else {
             channelFlow {

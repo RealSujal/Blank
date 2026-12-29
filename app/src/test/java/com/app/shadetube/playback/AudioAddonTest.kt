@@ -212,6 +212,18 @@ class AudioAddonTest {
         assertEquals(false, rows.first().enabled)
     }
 
+    @Test fun preparationWaitsForLosslessWithoutStartingAnotherSource() = runTest {
+        val calls = mutableListOf<String>()
+        val hit = AudioAddon.first(listOf(AudioSource("a"), AudioSource("b")), track,
+            AudioQuality.Lossless, preparing = true) { id, _, tier ->
+            calls += id + "/" + tier
+            delay(4000)
+            DirectStream(id)
+        }
+        assertEquals(listOf("a/lossless"), calls)
+        assertEquals("a", hit?.audio?.url)
+    }
+
     @Test fun manualSelectionAndOverallDeadline() = runTest {
         val list = List(5) { AudioSource("s$it", tier = "high") }
         val hit = AudioAddon.first(list, track, AudioQuality.Lossless, "s2") { id, _, tier -> DirectStream("$id/$tier") }

@@ -34,10 +34,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryScrollableTabRow
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
+import kotlinx.coroutines.sync.withPermit
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -109,7 +107,6 @@ import com.app.shadetube.ui.theme.ShadeTubeThemeOf
 fun SearchScreen(contentPadding: PaddingValues) {
     val vm: SearchViewModel = viewModel()
     val nav = LocalNavigator.current
-    LaunchedEffect(vm) { vm.discover() }
     LaunchedEffect(nav.pendingSearch) {
         val query = nav.pendingSearch ?: return@LaunchedEffect
         vm.closeGenre()
@@ -166,7 +163,6 @@ fun SearchScreen(contentPadding: PaddingValues) {
                 vm.rememberQuery()
                 nav.navigate(Screen.PodcastShow(p.feedUrl.ifEmpty { p.appleId }))
             },
-            onProfile = { nav.navigate(Screen.Profile) },
         )
     }
     SearchContent(state, recent, now, actions, contentPadding)
@@ -193,7 +189,6 @@ class SearchActions(
     val onOpen: (Destination) -> Unit = {},
     val onOpenGenreCard: (Destination) -> Unit = {},
     val onPodcast: (DirectoryEntry) -> Unit = {},
-    val onProfile: () -> Unit = {},
 )
 
 @Composable
@@ -220,14 +215,11 @@ fun SearchContent(
     var typing by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { focus.clearFocus(force = true) }
     Column(Modifier.fillMaxSize().background(x.surface0).statusBarsPadding()) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 12.dp)) {
-        ShadeIconButton(R.drawable.ic_user, "Profile", a.onProfile, tint = x.text1)
         Text(
             stringResource(R.string.nav_search),
             Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 12.dp),
             style = MaterialTheme.typography.headlineLarge, color = x.text1, maxLines = 1,
         )
-        }
         // Sticky 52dp search field.
         SearchField(
             query = state.text,
@@ -327,7 +319,7 @@ private fun BrowseContent(state: SearchUiState, recent: List<String>, a: SearchA
                 }
             }
             if (a.signedIn) {
-                browseGrid(state, open)
+                browseGrid(open)
             } else {
             item(key = "genres-h") {
                 SectionHeader(
@@ -522,37 +514,28 @@ private fun ResultsContent(state: SearchUiState, now: NowPlayingState, a: Search
                 )
                 return
             }
-            val tabs = SearchResultTab.entries
-            Column(Modifier.fillMaxSize()) {
-                PrimaryScrollableTabRow(
-                    selectedTabIndex = state.tab.ordinal,
-                    containerColor = x.surface0,
-                    contentColor = x.text1,
-                    edgePadding = 12.dp,
-                    indicator = {
-                        TabRowDefaults.PrimaryIndicator(
-                            Modifier.tabIndicatorOffset(state.tab.ordinal, matchContentSize = true),
-                            width = androidx.compose.ui.unit.Dp.Unspecified,
-                            height = 2.dp,
-                            color = ShadeTheme.accent.accent,
-                        )
-                    },
-                    divider = { HorizontalDivider(thickness = 1.dp, color = x.outlineVariant) },
-                ) {
-                    tabs.forEach { t ->
-                        val selected = t == state.tab
-                        Tab(
-                            selected = selected,
-                            onClick = { a.onTab(t) },
-                            selectedContentColor = x.text1,
-                            unselectedContentColor = x.text2,
-                            text = {
-                                Text(
-                                    tabTitle(t), style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1,
-                                )
-                            },
-                        )
+            val tabs = listOf(SearchResultTab.All, SearchResultTab.Artists, SearchResultTab.Songs,
+                SearchResultTab.Playlists, SearchResultTab.Albums, SearchResultTab.Podcasts)
+            val accent = ShadeTheme.accent
+            Column(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(
+                listOf(accent.accent.copy(alpha = .15f), Color.Transparent), endY = 800f))) {
+                val focus = LocalFocusManager.current
+                val filters = rememberLazyListState()
+                LaunchedEffect(state.tab) {
+                    val index = tabs.indexOf(state.tab)
+                    if (filters.layoutInfo.visibleItemsInfo.none { it.index == index && it.offset + it.size <= filters.layoutInfo.viewportEndOffset })
+                        filters.animateScrollToItem(index)
+                }
+                LazyRow(state = filters, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(tabs) { t ->
+                        val selected = state.tab == t
+                        val shape = RoundedCornerShape(24.dp)
+                        Text(if (t == SearchResultTab.All) "Top" else tabTitle(t),
+                            Modifier.clip(shape).background(if (selected) accent.accent else Color.Transparent)
+                                .border(1.dp, if (selected) accent.accent else x.text2.copy(alpha = .55f), shape)
+                                .clickable { focus.clearFocus(); a.onTab(t) }.padding(horizontal = 17.dp, vertical = 10.dp),
+                            style = MaterialTheme.typography.labelLarge, color = if (selected) accent.onAccent else x.text1)
                     }
                 }
                 LazyColumn(Modifier.fillMaxSize(), state = androidx.compose.runtime.key(r.query, state.tab, r.results.tracks.isNotEmpty()) {
@@ -615,52 +598,34 @@ internal fun playlistCards(list: List<Playlist>) = list.map { p ->
 
 private fun LazyListScope.allTab(r: ResultsState.Ready, now: NowPlayingState, a: SearchActions) {
     val res = r.results
-    val query = r.query.trim().lowercase()
-    fun score(name: String): Int {
-        val title = name.trim().lowercase()
-        return when {
-            title == query -> 3
-            title.startsWith(query) -> 2
-            title.contains(query) -> 1
-            else -> 0
+    val best = topMatch(r.query, res)
+    val skip = best?.takeIf { it.first == SearchResultTab.Songs }?.second ?: -1
+    val entity = best?.let { (tab, i) ->
+        when (tab) {
+            SearchResultTab.Artists -> LibraryBrowser.browseArtistCard(res.artists[i])
+            SearchResultTab.Albums -> LibraryBrowser.browseAlbumCard(res.albums[i])
+            SearchResultTab.Playlists -> playlistCards(listOf(res.playlists[i])).first()
+            else -> null
         }
     }
-    val artist = res.artists.maxByOrNull { score(it.name) }
-    val album = res.albums.maxByOrNull { score(it.name) }
-    val artistScore = artist?.let { score(it.name) } ?: 0
-    val albumScore = album?.let { score(it.name) } ?: 0
-    val songScore = res.tracks.firstOrNull()?.let { score(it.name) } ?: -1
-    val top = when {
-        artist != null && album != null && artistScore == 3 && albumScore == 3 -> {
-            val artists = artistCards(listOf(artist))
-            val albums = albumCards(listOf(album))
-            if (album.name == r.query.trim() && artist.name != album.name) albums + artists
-            else artists + albums
-        }
-        artist != null && artistScore > 0 && artistScore >= maxOf(albumScore, songScore) -> artistCards(listOf(artist))
-        album != null && albumScore > 0 && albumScore >= songScore -> albumCards(listOf(album))
-        else -> emptyList()
+    if (skip >= 0) item(key = "top-track") {
+        val t = res.tracks[skip]
+        TrackRow(t, isCurrent = t.id == now.trackId, isPlaying = now.playing,
+            onClick = { a.onPlayTrack(skip) }, onMore = { a.onTrackMore(t) }, onLongClick = { a.onTrackMore(t) })
     }
-    val start = if (top.isEmpty()) 1 else 0
-    if (top.isNotEmpty()) {
-        item(key = "top-entity") {
-            SectionHeader(stringResource(R.string.search_top_result))
-            CardStrip(top, if (top.size > 1) 120.dp else 132.dp, { a.onOpen(it.destination) })
-        }
-    } else if (res.tracks.isNotEmpty()) {
-        item(key = "top-track") {
-            val first = res.tracks.first()
-            val palette = ShadeTheme.extras
-            Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)
-                .fillMaxWidth().background(palette.surface2, RoundedCornerShape(2.dp)).padding(vertical = 10.dp)) {
-                Text(androidx.compose.ui.res.stringResource(R.string.search_top_result), Modifier.padding(start = 16.dp, bottom = 6.dp),
-                    style = MaterialTheme.typography.labelSmall, color = ShadeTheme.accent.accent)
-                TrackRow(first, isCurrent = first.id == now.trackId, isPlaying = now.playing,
-                    onClick = { a.onPlayTrack(0) }, onMore = { a.onTrackMore(first) }, onLongClick = { a.onTrackMore(first) })
-            }
-        }
+    if (entity != null) item(key = "top-entity") {
+        CardListRow(entity, { a.onOpen(entity.destination) }, trailing = {
+            Text("›", color = ShadeTheme.extras.text2, style = MaterialTheme.typography.headlineSmall)
+        })
     }
-    if (res.tracks.size > start) {
+    val lists = playlistCards(res.playlists).filterNot { it.destination == entity?.destination }
+    val featured = if (best?.first == SearchResultTab.Artists && entity != null)
+        lists.filter { it.title.contains(entity.title, true) }.take(6) else emptyList()
+    if (featured.isNotEmpty()) item(key = "featuring") {
+        SectionHeader("Featuring " + entity?.title.orEmpty())
+        CardStrip(featured, 120.dp, { a.onOpen(it.destination) })
+    }
+    if (res.tracks.size > (if (skip >= 0) 1 else 0)) {
         item(key = "songs-h") {
             SectionHeader(
                 stringResource(R.string.search_tab_songs),
@@ -668,11 +633,11 @@ private fun LazyListScope.allTab(r: ResultsState.Ready, now: NowPlayingState, a:
                 onAction = { a.onTab(SearchResultTab.Songs) },
             )
         }
-        songs(res.tracks, Int.MAX_VALUE, now, a, start = start)
+        songs(res.tracks, 5, now, a, skip)
     }
-    strip("artists", artistCards(res.artists), 96, R.string.search_tab_artists, SearchResultTab.Artists, a)
-    strip("albums", albumCards(res.albums), 132, R.string.search_tab_albums, SearchResultTab.Albums, a)
-    strip("playlists", playlistCards(res.playlists), 132, R.string.search_tab_playlists, SearchResultTab.Playlists, a)
+    strip("artists", artistCards(res.artists).filterNot { it.destination == entity?.destination }, 96, R.string.search_tab_artists, SearchResultTab.Artists, a)
+    strip("albums", albumCards(res.albums).filterNot { it.destination == entity?.destination }, 132, R.string.search_tab_albums, SearchResultTab.Albums, a)
+    strip("playlists", lists - featured.toSet(), 132, R.string.search_tab_playlists, SearchResultTab.Playlists, a)
     if (r.podcasts.isNotEmpty()) {
         item(key = "pods-h") {
             SectionHeader(
@@ -685,6 +650,10 @@ private fun LazyListScope.allTab(r: ResultsState.Ready, now: NowPlayingState, a:
                 items(r.podcasts.take(12), key = { it.appleId.ifEmpty { it.feedUrl } }) { p -> PodcastTile(p, { a.onPodcast(p) }) }
             }
         }
+    }
+    if (res.tracks.size > 5 + (if (skip >= 0) 1 else 0)) {
+        item { SectionHeader("More songs") }
+        songs(res.tracks, Int.MAX_VALUE, now, a, skip, start = 5)
     }
 }
 
@@ -699,13 +668,13 @@ private fun LazyListScope.strip(key: String, cards: List<Card>, size: Int, title
     item(key = "$key-s") { CardStrip(cards, size.dp, { a.onOpen(it.destination) }) }
 }
 
-private fun LazyListScope.songs(tracks: List<Track>, max: Int, now: NowPlayingState, a: SearchActions, start: Int = 0) {
+private fun LazyListScope.songs(tracks: List<Track>, max: Int, now: NowPlayingState, a: SearchActions, skip: Int = -1, start: Int = 0) {
     if (tracks.isEmpty()) {
         item { EmptyState(R.drawable.ic_music_note, stringResource(R.string.search_tab_empty), null) }
         return
     }
-    itemsIndexed(tracks.take(max).drop(start), key = { i, t -> "t$i:${t.id}" }) { offset, t ->
-        val i = offset + start
+    items(tracks.indices.filterNot { it == skip }.drop(start).take(max), key = { "t$it:" + tracks[it].id }) { i ->
+        val t = tracks[i]
         TrackRow(
             t,
             isCurrent = t.id.isNotEmpty() && t.id == now.trackId,
@@ -806,8 +775,7 @@ private val groups = linkedMapOf(
 private val colors = listOf(0xffc60c77,0xff006451,0xff2c40a2,0xff7910ce,0xff203660,0xff855ba5,
     0xff617a08,0xffbf174d,0xff256889,0xffa45008).map { Color(it) }
 
-private fun LazyListScope.browseGrid(state: SearchUiState, open: (String) -> Unit) {
-    val art = state.discovery.flatMap { it.items }.filter { it.images.isNotEmpty() }.distinctBy { it.id }
+private fun LazyListScope.browseGrid(open: (String) -> Unit) {
     groups.entries.forEachIndexed { index, (heading, names) ->
         if (heading.isNotEmpty()) item {
             SectionHeader(heading, Modifier.padding(top = 12.dp),
@@ -818,11 +786,16 @@ private fun LazyListScope.browseGrid(state: SearchUiState, open: (String) -> Uni
                 horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 pair.forEachIndexed { col, title ->
                     val n = index * 6 + row * 2 + col
-                    val cover = art.firstOrNull { it.title.contains(title, true) } ?: art.getOrNull(n % art.size.coerceAtLeast(1))
+                    val podcast = heading == "Podcasts" || title == "Podcasts"
+                    val key = if (podcast) "podcast/$title" else title
+                    val cover by androidx.compose.runtime.produceState(emptyList<com.app.shadetube.catalog.Image>(), key) {
+                        kotlinx.coroutines.delay(240)
+                        value = BrowseCovers.load(key, title, podcast)
+                    }
                     val size = if (index == 0) 52.dp else 74.dp
                     Box(Modifier.weight(1f).height(if (index == 0) 70.dp else 102.dp)
                         .clip(RoundedCornerShape(6.dp)).background(colors[n % colors.size]).clickable { open(title) }) {
-                        Artwork(cover?.images.orEmpty(), size, Modifier.align(Alignment.BottomEnd)
+                        Artwork(cover, size, Modifier.align(Alignment.BottomEnd)
                             .offset(x = 4.dp, y = 6.dp).rotate(25f).size(size), shape = RoundedCornerShape(3.dp))
                         Text(title, Modifier.padding(start = 9.dp, top = 8.dp, end = if (index == 0) 48.dp else 56.dp),
                             style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = if (index == 0) 2 else 3,
@@ -896,6 +869,39 @@ private fun BrowsePage(title: String, bottom: androidx.compose.ui.unit.Dp, a: Se
                     }
                 }
             }
+        }
+    }
+}
+
+private object BrowseCovers {
+    private val slots = kotlinx.coroutines.sync.Semaphore(2)
+    // Only public catalog thumbnails, keyed by the fixed set of browse tiles.
+    private val cache = java.util.concurrent.ConcurrentHashMap<String, List<com.app.shadetube.catalog.Image>>()
+    private val terms = mapOf(
+        "Charts" to "Top 50 Global", "Music" to "Today's Top Hits", "Made for you" to "Daily Mix",
+        "Discover" to "Discover Weekly", "New releases" to "New Music Friday", "Trending" to "Viral 50",
+        "I-Pop" to "Indie India", "Radio" to "Radio Hits", "Live sessions" to "Live Sessions",
+        "New Year’s" to "New Year party", "Hip-Hop" to "Hip Hop", "Study" to "Study Beats"
+    )
+
+    suspend fun load(key: String, title: String, podcast: Boolean): List<com.app.shadetube.catalog.Image> {
+        cache[key]?.let { return it }
+        return slots.withPermit {
+            cache[key]?.let { return@withPermit it }
+            val term = terms[title] ?: title
+            try {
+                val images = if (podcast) {
+                    com.app.shadetube.AppGraph.podcasts.search(if (title == "Podcast charts") "popular podcasts" else title, limit = 5)
+                        .firstOrNull { it.image.isNotBlank() }?.let { listOf(com.app.shadetube.catalog.Image(it.image)) }.orEmpty()
+                } else {
+                    val candidates = com.app.shadetube.AppGraph.account.search(term, 8).playlists
+                    val words = term.lowercase().split(" ")
+                    candidates.firstOrNull { p -> p.images.isNotEmpty() && words.all { p.name.replace('-', ' ').contains(it, true) } }?.images.orEmpty()
+                }
+                cache[key] = images
+                images
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { emptyList() }
         }
     }
 }
