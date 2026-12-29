@@ -167,14 +167,14 @@ internal fun QueuePanel(nestedScroll: NestedScrollConnection, bottomPadding: Dp)
         item("h_next") {
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    (snap.context.name.takeIf { it.isNotBlank() }?.let { "Continue playing · $it" } ?: stringResource(R.string.queue_up_next)), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
+                    if (shown.firstOrNull()?.let { player.isManual(snap.items[it]) } == true) "Queue" else (snap.context.name.takeIf { it.isNotBlank() }?.let { "Continue playing · $it" } ?: stringResource(R.string.queue_up_next)), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
                     color = x.text1, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 if (upcomingItems.isNotEmpty()) {
                     ShadeTextButton(stringResource(R.string.queue_clear), {
                         val saved = snap.upcoming
                         player.clearQueue()
-                        nav.message(res.getString(R.string.np_queue_cleared), res.getString(R.string.action_undo)) { player.enqueue(saved) }
+                        nav.message(res.getString(R.string.np_queue_cleared), res.getString(R.string.action_undo)) { player.insertAt(player.currentOrderIndex + 1, saved) }
                     }, color = x.text2)
                 }
             }
@@ -190,6 +190,9 @@ internal fun QueuePanel(nestedScroll: NestedScrollConnection, bottomPadding: Dp)
         itemsIndexed(shown, key = { _, slot -> KEY_UPCOMING + slot }) { index, itemIndex ->
             val key = KEY_UPCOMING + itemIndex
             val t = snap.items.getOrNull(itemIndex) ?: return@itemsIndexed
+            if (index > 0 && player.isManual(snap.items[shown[index - 1]]) && !player.isManual(t) && !player.isAutoplay(t)) {
+                SectionLabel(snap.context.name.takeIf { it.isNotBlank() }?.let { "Continue playing · $it" } ?: "Continue playing")
+            }
             if (player.isAutoplay(t) && (index == 0 || !player.isAutoplay(snap.items[shown[index - 1]]))) {
                 SectionLabel("From Autoplay")
             }

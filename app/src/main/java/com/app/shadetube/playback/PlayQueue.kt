@@ -29,6 +29,20 @@ class PlayQueue(
     val current: Track? get() = if (pos in order.indices) items[order[pos]] else null
     val isEmpty: Boolean get() = items.isEmpty()
 
+    private val manual = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<Track, Boolean>())
+    fun isManual(track: Track) = track in manual
+    fun resetManual() = manual.clear()
+    fun manualEnd(): Int {
+        var at = pos + 1
+        while (at < order.size && isManual(trackAt(at))) at++
+        return at
+    }
+
+    // Mark occurrences, not song IDs. The same song may also appear in the album.
+    fun manualCopies(tracks: List<Track>) = tracks.filter(::usable).map {
+        it.copy().also { copy -> manual.add(copy) }
+    }
+
     fun trackAt(orderIndex: Int): Track = items[order[orderIndex]]
 
     /** Plays (playable, titled): the items a queue may hold at all. */

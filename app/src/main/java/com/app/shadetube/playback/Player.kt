@@ -252,6 +252,7 @@ class Player(
 
     fun sourcesChanged() {
         upgradeJob?.cancel()
+        upgradeJob = null
         dropPrepared()
         preloadFailed = ""
     }
@@ -591,6 +592,7 @@ class Player(
             }
             is PlayQueue.Start.Ok -> {
                 autoplayTracks.clear()
+                q.resetManual()
                 jumpSeed = null
                 q.items.clear()
                 q.items.addAll(start.tracks)
@@ -667,20 +669,18 @@ class Player(
             playContext(listOf(track), 0, PlayContext.QUEUE)
             return
         }
-        q.insertNext(track)
-        dropPrepared()
-        notifyChanged()
+        insertAt(q.pos + 1, q.manualCopies(listOf(track)))
     }
+
+    fun isManual(track: Track) = q.isManual(track)
 
     fun promoteUpcoming(track: Track) {
         val at = (q.pos + 1 until q.order.size).firstOrNull { q.trackAt(it) === track } ?: return
-        if (!q.usable(track)) return
-        val target = (q.pos + 1 until at).firstOrNull { isAutoplay(q.trackAt(it)) } ?: at
-        if (!isAutoplay(track) && target == at) return
+        if (!q.usable(track) || at < q.manualEnd()) return
         q.removeAt(at)
         autoplayTracks.remove(track)
         dropPrepared()
-        insertAt(target, listOf(track))
+        enqueue(listOf(track))
     }
 
     fun enqueue(tracks: List<Track>) {
@@ -688,10 +688,7 @@ class Player(
             playContext(tracks, 0, PlayContext.QUEUE)
             return
         }
-        val tail = (q.pos + 1 until q.order.size).firstOrNull { isAutoplay(q.trackAt(it)) }
-        if (tail != null) { insertAt(tail, tracks); return }
-        q.enqueue(tracks)
-        notifyChanged()
+        insertAt(q.manualEnd(), q.manualCopies(tracks))
     }
 
     /**
@@ -1270,7 +1267,6 @@ class Player(
         }
     }
 
-    private var warmJob: Job? = null
 
     private fun maybePrefetch() {
         // Nothing is preloaded for or after a live item: a station never ends, and opening one early would stream it.
@@ -1305,27 +1301,15 @@ class Player(
         // Tied to the track it was issued for: any track change or slot move meanwhile rejects the result.
         val forTag = currentTag
         val forPos = q.pos
-        // Warm only metadata for the second item. No third decoder or media download.
-        val second = q.playableFrom(nextPos + 1, 1)
-        if (second >= 0 && nextPos > q.pos) {
-            val later = q.trackAt(second)
-            if (localSourceFor(later.id) == null && directStreams?.handles(later) != true &&
-                liveStreams?.isLive(later) != true) {
-                warmJob?.cancel()
-                warmJob = scope.launch(lowDispatcher) {
-                    AudioAddon.warm(AudioAddon.sources(s, later), later)
-                }
-            }
-        }
         prefetchJob = scope.launch {
             val beforeYoutube = AudioAddon.ordered(s).takeWhile { !it.enabled || it.secret != AudioAddon.YOUTUBE }
             val candidates = AudioAddon.sources(s, track).filter { !it.isMuzo && it in beforeYoutube }
-            val hit = if (track.id == preloadFailed) null else AudioAddon.first(candidates, track, quality)
+            val hit = if (track.id == preloadFailed) null else AudioAddon.first(candidates, track, quality, preparing = true)
             val r = if (hit != null || !s.youtubeEnabled) null else try {
                 withContext(lowDispatcher) { resolver.resolve(track, webm, low) }
             } catch (e: CancellationException) {
                 throw e
-            }
+            } catch (_: Exception) { null }
             if (prefetchTag != tag) return@launch
             prefetchTag = 0
             prefetchJob = null
@@ -1335,6 +1319,12 @@ class Player(
             if (currentTag != forTag || q.pos != forPos) return@launch
             // The queue may have changed meanwhile: keep it only if the same track still plays next.
             if (q.upcomingSlot() != nextPos || q.trackAt(nextPos).id != track.id) return@launch
+            // A miss is final for this preload. Retry normally when the track becomes current.
+            if (hit == null && res == null) {
+                preloadFailed = track.id
+                retryPreloadOnYouTube = false
+                return@launch
+            }
             val nextSource = if (hit != null) addonSource(hit, tag, track)
                 else youtubeSource(res ?: return@launch, tag, track)
             val src = nextSource.copy(crossfadeMs = crossfadeInto(nextPos))
@@ -1346,7 +1336,6 @@ class Player(
 
     /** Forget the prepared next track + any prefetch in flight. */
     private fun dropPrepared() {
-        warmJob?.cancel()
         prepared = null
         prefetchTag = 0
         prefetchJob?.cancel()

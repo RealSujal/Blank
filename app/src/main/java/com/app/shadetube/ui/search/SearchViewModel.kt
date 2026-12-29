@@ -66,7 +66,6 @@ data class GenreState(val genre: Genre, val results: GenreResults)
 data class ClipboardLink(val text: String, val hint: LinkHint)
 
 data class SearchUiState(
-    val discovery: List<com.app.shadetube.catalog.Shelf> = emptyList(),
     val text: String = "",
     val input: SearchInput = SearchInput.Browse,
     val results: ResultsState = ResultsState.Idle,
@@ -178,15 +177,6 @@ class SearchViewModel : ViewModel() {
         viewModelScope.launch { repo.recent.clear() }
     }
 
-    fun discover() {
-        if (!AppGraph.account.loggedIn || state.value.discovery.isNotEmpty()) return
-        viewModelScope.launch {
-            val shelves = try { AppGraph.account.home() }
-            catch (e: CancellationException) { throw e }
-            catch (_: Exception) { emptyList() }
-            if (AppGraph.account.loggedIn) _state.value = state.value.copy(discovery = shelves)
-        }
-    }
 
     fun more(r: ResultsState.Ready, tab: SearchResultTab) {
         if (state.value.results !== r || r.loading || r.paging) return
@@ -405,4 +395,31 @@ class SearchViewModel : ViewModel() {
     }
 
     private suspend fun navigate(s: Screen) = _events.send(SearchEvent.Navigate(s))
+}
+
+internal fun topMatch(input: String, results: SearchResults): Pair<SearchResultTab, Int>? {
+    fun clean(s: String) = s.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+    val query = clean(input)
+    var best: Pair<SearchResultTab, Int>? = null
+    var score = -1
+    fun consider(tab: SearchResultTab, index: Int, name: String, artist: String = "") {
+        val title = clean(name)
+        if (title.isEmpty() || query.isEmpty()) return
+        val rank = when {
+            artist.isNotBlank() && (clean("$name $artist") == query || clean("$artist $name") == query) -> 5
+            title == query -> 4
+            title.startsWith(query) -> 3
+            title.contains(query) -> 2
+            else -> 0
+        } * 100 - index
+        if (rank > score) {
+            score = rank
+            best = tab to index
+        }
+    }
+    results.tracks.take(12).forEachIndexed { i, t -> consider(SearchResultTab.Songs, i, t.name, t.artistLine) }
+    results.artists.take(12).forEachIndexed { i, t -> consider(SearchResultTab.Artists, i, t.name) }
+    results.albums.take(12).forEachIndexed { i, t -> consider(SearchResultTab.Albums, i, t.name, t.artists.firstOrNull()?.name.orEmpty()) }
+    results.playlists.take(12).forEachIndexed { i, t -> consider(SearchResultTab.Playlists, i, t.name) }
+    return best
 }
