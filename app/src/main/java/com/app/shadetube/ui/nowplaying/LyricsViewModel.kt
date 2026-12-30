@@ -7,6 +7,9 @@ import com.app.shadetube.catalog.Track
 import com.app.shadetube.catalog.isLocalId
 import com.app.shadetube.core.AppDispatchers
 import com.app.shadetube.core.SettingsStore
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import com.app.shadetube.internetradio.InternetRadio
 import com.app.shadetube.lyrics.FileAudio
 import com.app.shadetube.lyrics.LocalAudioFile
@@ -47,14 +50,16 @@ class LyricsViewModel : ViewModel() {
 
     init {
         viewModelScope.launch {
-            AppGraph.player.current.distinctUntilChangedBy { it?.id }.collectLatest { t -> load(t) }
+            val providers = SettingsStore.flow.map {
+                listOf(it.lyricsEnabled, it.useLrc, it.useBetter, it.useSpotifyLyrics, it.useLastwave)
+            }.distinctUntilChanged()
+            combine(AppGraph.player.current.distinctUntilChangedBy { it?.id }, providers, retry) { track, _, _ -> track }
+                .collectLatest { load(it) }
         }
         viewModelScope.launch {
             service.offsetChanges.collect { c -> if (c != null && c.trackId == trackId) _offset.value = c.offsetMs }
         }
-        viewModelScope.launch {
-            retry.collect { if (it > 0) load(AppGraph.player.currentTrack) }
-        }
+
     }
 
     fun reload() {

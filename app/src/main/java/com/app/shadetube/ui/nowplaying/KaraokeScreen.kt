@@ -69,85 +69,17 @@ import kotlin.math.floor
  * line's elapsed fraction; wrapped lines fill in reading order). Controls hide after 3 s without a touch (250 ms fade).
  */
 @Composable
-internal fun KaraokeScreen(vm: LyricsViewModel, track: Track, artworkUrl: String?, onClose: () -> Unit) {
+internal fun KaraokeScreen(vm: LyricsViewModel, track: Track, artworkUrl: String?, onClose: () -> Unit, background: androidx.compose.ui.graphics.Color? = null) {
     BackHandler(onBack = onClose)
     val state by vm.state.collectAsStateWithLifecycle()
     val offset by vm.offsetMs.collectAsStateWithLifecycle()
-    val x = ShadeTheme.extras
-    var controls by remember { mutableStateOf(true) }
-    var touches by remember { mutableIntStateOf(0) }
-    LaunchedEffect(touches) {
-        controls = true
-        delay(3000)
-        controls = false
-    }
-    Box(
-        Modifier
-            .fillMaxSize()
-            .pointerInput(Unit) { detectTapGestures { touches++ } },
-    ) {
-        NowPlayingBackdrop(artworkUrl, strong = true)
-        val s = state
-        Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 28.dp), contentAlignment = Alignment.Center) {
-            when {
-                s is LyricsUi.Loaded && s.lyrics.synced -> KaraokeLines(s.lyrics, offset)
-                s is LyricsUi.Loaded -> Text(
-                    s.lyrics.lines.joinToString("\n") { it.text },
-                    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 96.dp),
-                    style = MaterialTheme.typography.headlineSmall, color = x.text1, textAlign = TextAlign.Center,
-                )
-                else -> LyricsStateView(s, vm::reload)
-            }
-        }
-        AnimatedVisibility(
-            visible = controls,
-            enter = fadeIn(tween(ShadeMotion.STANDARD)),
-            exit = fadeOut(tween(ShadeMotion.STANDARD)),
-        ) {
-            KaraokeControls(track, onClose)
-        }
-    }
-}
-
-@Composable
-private fun KaraokeLines(lyrics: Lyrics, offset: Int) {
-    val x = ShadeTheme.extras
-    val extra by AppGraph.sponsorBlock.extra.collectAsStateWithLifecycle()
-    val smooth = rememberSmoothPositionMs()
-    val clock by remember(offset, extra) { derivedStateOf { LyricsTimeline.clockMs(smooth.value, extra, offset) } }
-    val active by remember(lyrics) { derivedStateOf { activeLine(lyrics, clock) } }
-    val lines = lyrics.lines
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        val prev = lines.getOrNull(active - 1)
-        Text(
-            prev?.text.orEmpty(), style = MaterialTheme.typography.titleLarge, color = x.text3, textAlign = TextAlign.Center,
-            maxLines = 2, overflow = TextOverflow.Ellipsis,
-        )
-        AnimatedContent(
-            targetState = active,
-            transitionSpec = { fadeIn(tween(ShadeMotion.STANDARD)) togetherWith fadeOut(tween(ShadeMotion.SHORT)) },
-            label = "karaokeLine",
-        ) { i ->
-            val line = lines.getOrNull(i)
-            if (line == null) {
-                Text("♪", style = KARAOKE_STYLE, color = x.text3, textAlign = TextAlign.Center)
-            } else {
-                KaraokeLine(line, endMs = lineEndMs(lines, i), clock = { clock })
-            }
-        }
-        for (k in 1..2) {
-            Text(
-                lines.getOrNull(active + k)?.text.orEmpty(), style = MaterialTheme.typography.titleLarge, color = x.text3,
-                textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
+    LyricsStage(track, artworkUrl, state, offset, vm, onClose,background)
 }
 
 private val KARAOKE_STYLE = TextStyle(fontSize = 32.sp, lineHeight = 40.sp)
 
 /** The sung part of [line] at [clock] in characters (fractional). */
-private fun sungChars(line: LyricLine, endMs: Int, clock: Int): Float {
+internal fun sungChars(line: LyricLine, endMs: Int, clock: Int): Float {
     val text = line.text
     if (text.isEmpty()) return 0f
     if (line.words.isNotEmpty()) {
@@ -201,36 +133,5 @@ internal fun KaraokeLine(line: LyricLine, endMs: Int, compact: Boolean = false, 
                 clipPath(path) { this@drawWithContent.drawContent() }
             },
         )
-    }
-}
-
-@Composable
-private fun KaraokeControls(track: Track, onClose: () -> Unit) {
-    val player = AppGraph.player
-    val x = ShadeTheme.extras
-    val status by player.status.collectAsStateWithLifecycle()
-    val pos by player.position.collectAsStateWithLifecycle()
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-        Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            ShadeIconButton(R.drawable.ic_close, stringResource(R.string.np_karaoke_close_cd), onClose, tint = x.text1, size = 48.dp)
-            Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
-                Text(track.name, style = MaterialTheme.typography.titleSmall, color = x.text1, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(track.artistLine, style = MaterialTheme.typography.bodySmall, color = x.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Spacer(Modifier.width(48.dp))
-        }
-        Spacer(Modifier.weight(1f))
-        SeekBar(pos.positionMs, pos.durationMs, onSeek = player::seek, modifier = Modifier.padding(horizontal = 32.dp),
-            bufferedMs = (pos.bufferedFraction * pos.durationMs).toLong())
-        Row(
-            Modifier.fillMaxWidth().padding(vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ShadeIconButton(R.drawable.ic_prev, stringResource(R.string.player_prev_cd), player::previous, tint = x.text1, size = 56.dp, iconSize = 30.dp)
-            PlayPauseButton(status == Status.Playing || status == Status.Buffering, player::togglePause, size = 64, iconSize = 30, filled = true)
-            ShadeIconButton(R.drawable.ic_next, stringResource(R.string.player_next_cd), player::next, tint = x.text1, size = 56.dp, iconSize = 30.dp)
-        }
-        Spacer(Modifier.height(16.dp))
     }
 }

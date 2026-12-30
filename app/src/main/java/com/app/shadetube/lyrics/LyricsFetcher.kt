@@ -38,6 +38,8 @@ data class LyricsQuery(
     val fallbackName: String = "",
     val fallback: LyricsProvider? = null,
     val extraTimed: Boolean = false,
+    val useLrc: Boolean = true,
+    val useLastwave: Boolean = false,
 )
 
 /**
@@ -175,7 +177,7 @@ class LyricsFetcher(
         var best: Lyrics? = if (entry.found) entry.lyrics else null
         var changed = false
 
-        if (!entry.triedBy(SOURCE_LRCLIB)) {
+        if (q.useLrc && !entry.triedBy(SOURCE_LRCLIB)) {
             val r = lrclib(q)
             if (r.kind != ProviderResult.Kind.Failed) {
                 entry.tried += SOURCE_LRCLIB
@@ -199,6 +201,14 @@ class LyricsFetcher(
             val result = TimedFallback.fetch(q)
             if (result.kind != ProviderResult.Kind.Failed) {
                 entry.tried += TimedFallback.NAME
+                changed = true
+                if (result.kind == ProviderResult.Kind.Found) best = result.lyrics
+            }
+        }
+        if (q.useLastwave && best?.synced != true && best?.instrumental != true && !entry.triedBy(Lastwave.NAME)) {
+            val result = Lastwave.fetch(q)
+            if (result.kind != ProviderResult.Kind.Failed) {
+                entry.tried += Lastwave.NAME
                 changed = true
                 if (result.kind == ProviderResult.Kind.Found) best = result.lyrics
             }

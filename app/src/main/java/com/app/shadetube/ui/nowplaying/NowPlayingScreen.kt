@@ -156,7 +156,7 @@ fun NowPlayingScreen(panel: NowPlayingPanel, panelRequest: Int, onClose: () -> U
     val sheet = remember {
         PanelSheetState(scope) { if (reduceNow) tween(ShadeMotion.SHORT) else ShadeMotion.emphasizedTween(ShadeMotion.MEDIUM) }
     }
-    var tab by rememberSaveable { mutableIntStateOf(1) }
+
     var karaoke by rememberSaveable { mutableStateOf(false) }
     val live by player.isLiveFlow.collectAsStateWithLifecycle()
     val kind = itemKindOf(t, live)
@@ -177,9 +177,9 @@ fun NowPlayingScreen(panel: NowPlayingPanel, panelRequest: Int, onClose: () -> U
     LaunchedEffect(panelRequest) {
         when (panel) {
             NowPlayingPanel.None -> {}
-            NowPlayingPanel.Queue -> { tab = 0; if (!twoPane) sheet.expand() }
-            NowPlayingPanel.Lyrics -> { tab = 1; if (!twoPane) sheet.expand() }
-            NowPlayingPanel.Related -> { tab = 0; if (!twoPane) sheet.expand() }
+            NowPlayingPanel.Queue -> { if (!twoPane) sheet.expand() }
+            NowPlayingPanel.Lyrics -> { karaoke = true }
+            NowPlayingPanel.Related -> { if (!twoPane) sheet.expand() }
             NowPlayingPanel.Karaoke -> karaoke = true
         }
     }
@@ -225,7 +225,7 @@ fun NowPlayingScreen(panel: NowPlayingPanel, panelRequest: Int, onClose: () -> U
         val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         if (twoPane) {
             TwoPaneNowPlaying(
-                t, kind, vm, lyricsVm, bigUrl, coverModifier, tab, onTab = { tab = it }, onClose = onClose,
+                t, kind, vm, lyricsVm, bigUrl, coverModifier, onClose = onClose,
                 onKaraoke = { karaoke = true }, statusTop = statusTop, navBottom = navBottom,
             )
             AnimatedVisibility(karaoke, enter = fadeIn(tween(ShadeMotion.STANDARD)), exit = fadeOut(tween(ShadeMotion.STANDARD))) {
@@ -257,6 +257,7 @@ fun NowPlayingScreen(panel: NowPlayingPanel, panelRequest: Int, onClose: () -> U
         }
         var toolsRequest by remember { mutableIntStateOf(0) }
         val immersive = mode == "Expanded" && kind == ItemKind.Song && bigUrl != null && maxWidth < maxHeight && maxHeight >= 620.dp
+        var lyricsBase:Color? = null
         if (immersive) {
             val tint = com.app.shadetube.ui.theme.LocalArtworkColor.current
             val context = LocalContext.current.applicationContext
@@ -266,6 +267,7 @@ fun NowPlayingScreen(panel: NowPlayingPanel, panelRequest: Int, onClose: () -> U
             }
             val base = if (x.isDark) edge ?: androidx.compose.ui.graphics.lerp(x.surface0, tint, .24f)
                 else androidx.compose.ui.graphics.lerp(x.surface0, edge ?: tint, .18f)
+            lyricsBase = base
             val artHeight = minOf(maxWidth * 1.16f, maxHeight * .62f)
             Box(Modifier.fillMaxSize().background(base)) {
                 Artwork(bigUrl, coverModifier.fillMaxWidth().height(artHeight)
@@ -285,8 +287,7 @@ fun NowPlayingScreen(panel: NowPlayingPanel, panelRequest: Int, onClose: () -> U
                     .89f to base.copy(alpha = .68f), 1f to base
                 )))
             }
-        } else Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-            listOf(com.app.shadetube.ui.theme.LocalArtworkColor.current.copy(alpha = .42f), ShadeTheme.extras.surface0))))
+        } else PlayerGradient()
 
         if (f > 0.02f) {
             FullPlayer(
@@ -297,7 +298,7 @@ fun NowPlayingScreen(panel: NowPlayingPanel, panelRequest: Int, onClose: () -> U
                         dragging = false
                         if (pull > with(density) { 96.dp.toPx() } || velocity > 1200f && pull > 20f) onClose()
                         else pull = 0f
-                    }), onArtError = { bigUrl?.let { failed = failed + it } }, toolsRequest = toolsRequest, openLyrics = { tab = 1; sheet.expand() }, landscape = maxWidth > maxHeight, immersive = immersive,
+                    }), onArtError = { bigUrl?.let { failed = failed + it } }, toolsRequest = toolsRequest, openLyrics = { karaoke = true }, landscape = maxWidth > maxHeight, immersive = immersive,
                 modifier =
                 Modifier
                     .fillMaxSize()
@@ -347,41 +348,35 @@ fun NowPlayingScreen(panel: NowPlayingPanel, panelRequest: Int, onClose: () -> U
                 if (kind == ItemKind.Song && f > .96f) {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp),
                             horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically) {
-                            ShadeIconButton(R.drawable.ic_blank_lyrics, "Lyrics", { tab = 1; sheet.expand() }, tint = x.text2, size = 48.dp)
+                            ShadeIconButton(R.drawable.ic_blank_lyrics, "Lyrics", { karaoke = true }, tint = x.text2, size = 48.dp)
                             ShadeIconButton(if (route.second) R.drawable.ic_headphones else R.drawable.ic_speaker,
                                 "Devices", { showOutput = true }, tint = x.text2, size = 48.dp)
-                            ShadeIconButton(R.drawable.ic_blank_queue, "Queue", { tab = 0; sheet.expand() }, tint = x.text2, size = 48.dp)
+                            ShadeIconButton(R.drawable.ic_blank_queue, "Queue", { sheet.expand() }, tint = x.text2, size = 48.dp)
                         }
                         Text(route.first, Modifier.clickable { showOutput = true }, color = x.text2,
                             maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
-                } else SegmentedPill(
-                    options = listOf(
-                        stringResource(R.string.player_tab_queue),
-                        stringResource(R.string.player_tab_lyrics),
-                    ),
-                    selectedIndex = tab,
-                    onSelect = { i ->
-                        if (i == tab && sheet.isExpanded) sheet.collapse() else { tab = i; sheet.expand() }
-                    },
-                    modifier = Modifier.padding(horizontal = 20.dp),
-                )
+                } else Text(stringResource(R.string.player_tab_queue), color=x.text1, style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(20.dp))
             }
             if (f < 0.995f) {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     val bottomPad = navBottom + 12.dp
-                    when (tab) {
-                        0 -> QueuePanel(sheet.nestedScroll, bottomPad)
-                        else -> LyricsPanel(lyricsVm, sheet.nestedScroll, bottomPad, onKaraoke = { karaoke = true })
-                    }
+                    QueuePanel(sheet.nestedScroll, bottomPad)
                 }
             }
         }
 
         AnimatedVisibility(karaoke, enter = fadeIn(tween(ShadeMotion.STANDARD)), exit = fadeOut(tween(ShadeMotion.STANDARD))) {
-            KaraokeScreen(lyricsVm, t, bigUrl, onClose = { karaoke = false })
+            KaraokeScreen(lyricsVm, t, bigUrl, onClose = { karaoke = false }, background=lyricsBase)
         }
     }
+}
+
+@Composable
+internal fun PlayerGradient() {
+    val surface=ShadeTheme.extras.surface0
+    Box(Modifier.fillMaxSize().background(surface).background(Brush.verticalGradient(
+        listOf(com.app.shadetube.ui.theme.LocalArtworkColor.current.copy(alpha=.42f),surface))))
 }
 
 /**
@@ -396,8 +391,7 @@ private fun TwoPaneNowPlaying(
     lyricsVm: LyricsViewModel,
     bigUrl: String?,
     coverModifier: Modifier,
-    tab: Int,
-    onTab: (Int) -> Unit,
+
     onClose: () -> Unit,
     onKaraoke: () -> Unit,
     statusTop: Dp,
@@ -437,21 +431,13 @@ private fun TwoPaneNowPlaying(
                     .background(x.surface1.copy(alpha = 0.72f)),
             ) {
                 Spacer(Modifier.height(16.dp))
-                SegmentedPill(
-                    options = listOf(
-                        stringResource(R.string.player_tab_queue),
-                        stringResource(R.string.player_tab_lyrics),
-                    ),
-                    selectedIndex = tab,
-                    onSelect = onTab,
-                    modifier = Modifier.padding(horizontal = 20.dp),
-                )
+                Row {
+                    Text(stringResource(R.string.player_tab_queue), Modifier.weight(1f), color=x.text1, style=MaterialTheme.typography.titleMedium)
+                    ShadeIconButton(R.drawable.ic_blank_lyrics, "Lyrics", onKaraoke)
+                }
                 Spacer(Modifier.height(12.dp))
                 Box(Modifier.weight(1f).fillMaxWidth()) {
-                    when (tab) {
-                        0 -> QueuePanel(noNested, 12.dp)
-                        else -> LyricsPanel(lyricsVm, noNested, 12.dp, onKaraoke = onKaraoke)
-                    }
+                    QueuePanel(noNested, 12.dp)
                 }
             }
         }
@@ -531,6 +517,8 @@ private fun FullPlayer(
     val isPlaying = status == Status.Playing || status == Status.Buffering || status == Status.Resolving
     val station = kind == ItemKind.Station
     val menuScope = rememberCoroutineScope()
+    var songStory by remember(t.id) { mutableStateOf(false) }
+    if (songStory) StorySheet(t, bigUrl, "") { songStory = false }
     var toolsOpen by remember(t.id) { mutableStateOf(false) }
     var handled by remember { mutableIntStateOf(toolsRequest) }
     androidx.compose.runtime.LaunchedEffect(toolsRequest) {
@@ -662,7 +650,7 @@ private fun FullPlayer(
             } else {
                 ToolButton(R.drawable.ic_share, stringResource(R.string.player_share), stringResource(R.string.player_share), active = false, mono = false) {
                     val url = TrackLinks.url(t, source.match?.videoId)
-                    if (!TrackLinks.share(context, t, url)) nav.message(res.getString(R.string.np_share_none))
+                    if (t.id.startsWith("spotify:track:")) songStory=true else if (!TrackLinks.share(context, t, url)) nav.message(res.getString(R.string.np_share_none))
                 }
             }
         } }
@@ -719,7 +707,7 @@ private fun FullPlayer(
                     })
                     SheetMenuRow(R.drawable.ic_share, "Share", {
                         toolsOpen = false
-                        if (!TrackLinks.share(context, t, TrackLinks.url(t, source.match?.videoId)))
+                        if (t.id.startsWith("spotify:track:")) songStory=true else if (!TrackLinks.share(context, t, TrackLinks.url(t, source.match?.videoId)))
                             nav.message(res.getString(R.string.np_share_none))
                     })
                     if (t.album.id.isNotBlank()) SheetMenuRow(R.drawable.ic_album, "Go to album", {
@@ -784,7 +772,7 @@ private fun FullPlayer(
 
 /** Seek bar with the buffered band; position ticks recompose only this. */
 @Composable
-private fun SeekSection() {
+internal fun SeekSection() {
     val player = AppGraph.player
     val pos by player.position.collectAsStateWithLifecycle()
     val status by player.status.collectAsStateWithLifecycle()
@@ -817,9 +805,15 @@ private fun LyricPeek(id: String, open: () -> Unit) {
             loaded.lyrics, com.app.shadetube.lyrics.LyricsTimeline.clockMs(smooth.value, extra, offset))
     } }
     val lines = loaded?.lyrics?.lines.orEmpty()
+    val creditContext = LocalContext.current
     val reduce = ShadeTheme.reduceMotion
     Box(Modifier.fillMaxWidth().clickable(onClick = open).height(74.dp),
         contentAlignment = Alignment.CenterStart) {
+        if (loaded?.lyrics?.source == com.app.shadetube.lyrics.Lastwave.NAME) {
+            Text("Lastwave Lyrics ↗", Modifier.align(Alignment.BottomStart).clickable {
+                runCatching { creditContext.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://clashgram.org/"))) }
+            }, color=ShadeTheme.extras.text2,fontSize=11.sp)
+        }
         if (index < 0) {
             if (loaded?.lyrics?.synced == true && lines.isNotEmpty()) {
                 val step by remember(loaded, extra, offset) { androidx.compose.runtime.derivedStateOf {

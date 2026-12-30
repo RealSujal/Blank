@@ -78,17 +78,20 @@ class LyricsService(
      * player knows), and Spotify as the fallback provider for a Spotify track while logged in.
      */
     fun queryFor(track: Track, localFile: LocalAudioFile? = null): LyricsQuery {
-        val source = spotify()
+        val prefs = com.app.shadetube.core.SettingsStore.current
+        val source = if (prefs.useSpotifyLyrics) spotify() else null
         // Spotify's own lyrics (Musixmatch and others) for its tracks while logged in, when LRCLIB has no synced ones.
         val useSpotify = source != null && track.id.startsWith("spotify:track:")
         return LyricsQuery(
-            cacheKey = track.id.ifEmpty { track.name },
+            cacheKey = track.id.ifEmpty { track.name } + (if (prefs.useLrc && prefs.useBetter && prefs.useSpotifyLyrics) "" else "-${prefs.useLrc}-${prefs.useBetter}-$useSpotify") + (if (prefs.useLastwave) "-lastwave" else ""),
+            useLastwave = prefs.useLastwave,
+            useLrc = prefs.useLrc,
             title = track.name,
             artist = track.artists.firstOrNull()?.name ?: "",
             album = track.album.name,
             durationSec = track.durationMs / 1000,
             audio = localFile,
-            extraTimed = track.durationMs > 0 && track.name.isNotBlank() && !track.artists.firstOrNull()?.name.isNullOrBlank() && track.id.startsWith("spotify:track:"),
+            extraTimed = prefs.useBetter && track.durationMs > 0 && track.name.isNotBlank() && !track.artists.firstOrNull()?.name.isNullOrBlank() && track.id.startsWith("spotify:track:"),
             fallbackName = if (useSpotify) SOURCE_SPOTIFY else "",
             fallback = if (useSpotify) LyricsProvider { spotifyLyrics(source!!, track.id) } else null,
         )

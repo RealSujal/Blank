@@ -18,7 +18,7 @@
   <a href="https://github.com/RealSujal/Blank/issues">Report an issue</a>
 </p>
 
-## v0.1.9 development
+## v0.1.9
 
 ### Optional Blank add-on sync
 Open **Settings → Add-ons → Blank add-on sync → Create Blank account**. Save the generated private sign-in key in a password manager before enabling sync. This key is the entire login. Anyone who has it can restore your add-ons and there is no password reset.
@@ -106,3 +106,12 @@ With automatic checks enabled, Blank checks for releases when you open the app. 
 - [Spotishit](https://github.com/obeliskbots/spotishit) informed the separation of source choices and playback policy.
 
 Blank is independent of the music services named here. Use only content and sources you have permission to access. When reporting issues, redact private links, tokens, cookies and personal information.
+
+## v0.1.10 · Lyrics and story cards
+
+Open Lyrics from Now Playing. Tap a timed line to seek. Scroll toward later lines to fade the player down and scroll back to bring it up. The player includes the same seek bar, playback controls, device picker and queue shortcut as Now Playing. Use the header menu for timing adjustments. Under **Settings → Miscellaneous → Lyrics sources**, manage LRCLIB, BetterLyrics and Spotify. Optionally enable [Lastwave Lyrics](https://clashgram.org/) as a fallback when the other sources have no synced lyrics. This sends the track title, artist and duration to Lastwave. The Classic reader and Now Playing preview use the same result and offset.
+
+For Spotify tracks, use Share lyrics in the header menu or the share icon in reading view to select up to four lines within 220 characters, then preview, save or share the image. For artwork alone, choose **Share → Instagram Stories** in the player menu. Blank passes the track URL with the image and copies it for Stories. Paste the copied URL into Instagram’s Link sticker to make it tappable.
+
+The Classic reader draws timed lines directly. Story cards use [Inter](app/src/main/assets/Inter-OFL.txt).
+Lyrics use the same 28 sp bold text and equal side margins in reading and selection views. Highlighting changes the color without enlarging or rewrapping the active line.

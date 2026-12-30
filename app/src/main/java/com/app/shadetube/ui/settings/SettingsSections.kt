@@ -368,6 +368,15 @@ internal fun MiscellaneousSection(vm: SettingsViewModel, contentPadding: Padding
     val nav = LocalNavigator.current
     SettingsScaffold("Miscellaneous", contentPadding) {
         item {
+            SettingsGroupHeader("Lyrics sources")
+            SettingsCard(padding = 0.dp) {
+                SettingsSwitchRow("LRCLIB", settings.useLrc, { v -> vm.change { it.copy(useLrc = v) } })
+                SettingsSwitchRow("BetterLyrics", settings.useBetter, { v -> vm.change { it.copy(useBetter = v) } })
+                SettingsSwitchRow("Spotify lyrics", settings.useSpotifyLyrics, { v -> vm.change { it.copy(useSpotifyLyrics = v) } }, subtitle = "Requires Spotify sign-in")
+                SettingsSwitchRow("Lastwave Lyrics", settings.useLastwave, { v -> vm.change { it.copy(useLastwave = v) } }, subtitle = "Try clashgram.org if synced lyrics are missing")
+            }
+        }
+        item {
             SettingsGroupHeader("Library")
             SettingsCard(padding = 0.dp) {
                 SettingsRow(stringResource(R.string.settings_blocked), subtitle = "Hidden tracks and artists",
