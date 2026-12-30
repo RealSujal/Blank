@@ -71,7 +71,7 @@ import com.app.shadetube.ui.nav.Screen
 import com.app.shadetube.ui.theme.ShadeMono
 import com.app.shadetube.ui.theme.ShadeMotion
 import com.app.shadetube.ui.theme.ShadeTheme
-import com.app.shadetube.ui.theme.ShadeTubeThemeOf
+import com.app.shadetube.ui.theme.BlankThemeOf
 
 /** What the SAF picker offers (playlist files; text / octet-stream because many providers type .m3u that way). */
 private val PLAYLIST_MIME_TYPES = arrayOf(
@@ -470,7 +470,7 @@ private fun PreviewStepPreview() {
         Track(id = "yt:abc", name = "Gece", artists = listOf(com.app.shadetube.catalog.ArtistRef("", "Kanal"))),
         Track(id = "local:1", name = "Demo", artists = listOf(com.app.shadetube.catalog.ArtistRef("", "Ben"))),
     )
-    ShadeTubeThemeOf {
+    BlankThemeOf {
         PreviewStep(
             ImportPreview("Yol listesi", tracks, listOf(ImportProblem(12, "???"), ImportProblem(40, "bozuk satır"))),
             PaddingValues(), onNext = {},

@@ -79,7 +79,7 @@ class UpdaterTest {
   "html_url": "https://github.com/RealSujal/Blank/releases/tag/v0.4.0",
   "id": 250000001,
   "tag_name": "v0.4.0",
-  "name": "ShadeTube 0.4.0",
+  "name": "Blank 0.4.0",
   "draft": false,
   "prerelease": false,
   "published_at": "2026-10-05T09:20:01Z",
@@ -102,7 +102,7 @@ class UpdaterTest {
         val r = Releases.parse(releaseJson)
         assertEquals("v0.4.0", r.tag)
         assertEquals("0.4.0", r.version)
-        assertEquals("ShadeTube 0.4.0", r.name)
+        assertEquals("Blank 0.4.0", r.name)
         assertEquals("https://github.com/RealSujal/Blank/releases/tag/v0.4.0", r.htmlUrl)
         assertEquals("2026-10-05T09:20:01Z", r.publishedAt)
         assertEquals(3, r.assets.size) // the asset without a download URL is dropped

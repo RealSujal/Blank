@@ -1,0 +1,1 @@
+{"name":"blank-addon-sync","main":"worker.mjs","compatibility_date":"2025-10-01","workers_dev":true,"d1_databases":[{"binding":"DB","database_name":"blank-addon-sync","database_id":"f683dafc-ce6d-4e5e-a065-779f53b5c714"}],"ratelimits":[{"name":"LIMIT","namespace_id":"19109","simple":{"limit":30,"period":60}}]}

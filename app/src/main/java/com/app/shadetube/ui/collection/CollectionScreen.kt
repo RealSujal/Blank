@@ -86,7 +86,7 @@ import com.app.shadetube.ui.nav.Screen
 import com.app.shadetube.ui.nav.Tab
 import com.app.shadetube.ui.nav.TrackMenuContext
 import com.app.shadetube.ui.theme.ShadeTheme
-import com.app.shadetube.ui.theme.ShadeTubeThemeOf
+import com.app.shadetube.ui.theme.BlankThemeOf
 
 private enum class CollectionSheet { None, Menu, Sort, Edit, Smart }
 
@@ -463,7 +463,7 @@ private fun CollectionList(ui: CollectionUi, a: CollectionActions, listState: La
         if (s.loadingRows > 0 && s.filter.isEmpty()) {
             items(s.loadingRows, contentType = { "loading" }) { TrackRowSkeleton() }
         }
-        if (ui.kind == CollectionKind.Playlist && s.filter.isEmpty() && s.loadingRows == 0 && s.rows.isNotEmpty()) {
+        if (ui.kind == CollectionKind.Playlist && ui.id != "blank:device" && s.filter.isEmpty() && s.loadingRows == 0 && s.rows.isNotEmpty()) {
             item(key = "recommendations") { SongSuggestions(ui.id, s, a) }
         }
         if (album && s.displayed.isNotEmpty()) {
@@ -566,7 +566,7 @@ private fun CollectionPreview() {
         header = CollectionHeader(HeaderLabel.SpotifyPlaylist, "Gece Sürüşü", OwnerText.Text("Deniz"), total = 42),
         rows = tracks, displayed = tracks, totalMs = 10_260_000, enhanced = true,
     )
-    ShadeTubeThemeOf {
+    BlankThemeOf {
         CollectionContent(
             CollectionUi(
                 CollectionKind.Playlist, "spotify:playlist:x", state,
@@ -590,7 +590,7 @@ private fun AlbumPreview() {
         ),
         rows = tracks, displayed = tracks, totalMs = 1_000_000,
     )
-    ShadeTubeThemeOf {
+    BlankThemeOf {
         CollectionContent(CollectionUi(CollectionKind.Album, "mbid", state), CollectionActions(), PaddingValues())
     }
 }

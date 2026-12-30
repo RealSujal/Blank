@@ -140,7 +140,7 @@ fun dynamicAccentOrNull(dark: Boolean = true): Color? {
  * [rememberArtworkAccent] with the playing track's cover URL at the app root.
  */
 @Composable
-fun ShadeTubeTheme(
+fun BlankTheme(
     artworkAccent: Color? = null,
     content: @Composable () -> Unit,
 ) {
@@ -150,7 +150,7 @@ fun ShadeTubeTheme(
         ThemeMode.Light -> false
         ThemeMode.System -> isSystemInDarkTheme()
     }
-    ShadeTubeThemeOf(
+    BlankThemeOf(
         darkTheme = dark,
         accentMode = settings.accentMode,
         artworkAccent = artworkAccent,
@@ -162,7 +162,7 @@ fun ShadeTubeTheme(
 
 /** Explicit-parameter variant (previews, tests, screenshot pages). */
 @Composable
-fun ShadeTubeThemeOf(
+fun BlankThemeOf(
     darkTheme: Boolean = true,
     accentMode: AccentMode = AccentMode.Dynamic,
     artworkAccent: Color? = null,

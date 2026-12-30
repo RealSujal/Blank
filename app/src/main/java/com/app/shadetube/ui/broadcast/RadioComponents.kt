@@ -49,7 +49,7 @@ import com.app.shadetube.ui.components.TrackRow
 import com.app.shadetube.ui.theme.ShadeMono
 import com.app.shadetube.ui.theme.ShadeTextStyles
 import com.app.shadetube.ui.theme.ShadeTheme
-import com.app.shadetube.ui.theme.ShadeTubeThemeOf
+import com.app.shadetube.ui.theme.BlankThemeOf
 
 /**
  * A station row (60, SCREENS 16): favicon 44 (radio placeholder), name, "Country · genres" (the live title or
@@ -208,7 +208,7 @@ internal val previewStations = listOf(
 @Preview(backgroundColor = 0xFF0B0C10, showBackground = true)
 @Composable
 private fun StationRowPreview() {
-    ShadeTubeThemeOf {
+    BlankThemeOf {
         Column {
             StationRow(previewStations[0], favorite = true, now = NowPlayingInfo("radio:1", true, false, "Sezen Aksu — Gülümse"), onClick = {}, onToggleFavorite = {})
             StationRow(previewStations[1], favorite = false, now = NowPlayingInfo(), onClick = {}, onToggleFavorite = {})

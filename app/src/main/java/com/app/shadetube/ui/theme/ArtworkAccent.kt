@@ -38,8 +38,9 @@ object ArtworkAccent {
     fun cached(url: String): Color? = cache.get(url)?.let { if (it == NONE) Color.Unspecified else Color(it) }
 
     /** Loads [url] and extracts its accent; null when the cover fails to load or has no qualifying swatch. Main-safe. */
-    suspend fun extract(context: Context, url: String): Color? {
-        cache.get(url)?.let { return if (it == NONE) null else Color(it) }
+    suspend fun extract(context: Context, url: String, edge: Boolean = false): Color? {
+        val key = if (edge) "edge:$url" else url
+        cache.get(key)?.let { return if (it == NONE) null else Color(it) }
         val bitmap = try {
             val request = ImageRequest.Builder(context)
                 .data(url)
@@ -54,9 +55,31 @@ object ArtworkAccent {
         } catch (_: Exception) {
             null
         } ?: return null
-        val argb = withContext(Dispatchers.Default) { pick(bitmap) }
-        cache.put(url, argb ?: NONE)
+        val argb = withContext(Dispatchers.Default) { if (edge) lowerEdge(bitmap) else pick(bitmap) }
+        cache.put(key, argb ?: NONE)
         return argb?.let { Color(it) }
+    }
+
+    // Sample the lower quarter so the controls continue the color of the cover at the fade.
+    private fun lowerEdge(bitmap: Bitmap): Int? {
+        var r = 0
+        var g = 0
+        var b = 0
+        var n = 0
+        for (y in 36..46) for (x in 0..47) {
+            val pixel = bitmap.getPixel(x * bitmap.width / 48, y * bitmap.height / 48)
+            if ((pixel ushr 24) < 128) continue
+            r += pixel shr 16 and 255
+            g += pixel shr 8 and 255
+            b += pixel and 255
+            n++
+        }
+        if (n == 0) return null
+        val hsl = FloatArray(3)
+        ColorUtils.RGBToHSL(r/n, g/n, b/n, hsl)
+        hsl[1] = (hsl[1] * 1.1f).coerceAtMost(.9f)
+        hsl[2] = hsl[2].coerceIn(.08f, .23f)
+        return ColorUtils.HSLToColor(hsl)
     }
 
     fun pick(bitmap: Bitmap): Int? {
@@ -98,13 +121,13 @@ object ArtworkAccent {
 }
 
 /**
- * The raw accent of the cover at [url] for [ShadeTubeTheme]'s `artworkAccent`. Keeps the previous color while a new
+ * The raw accent of the cover at [url] for [BlankTheme]'s `artworkAccent`. Keeps the previous color while a new
  * cover loads (so the accent glides from one track to the next instead of flashing the neutral fallback); null when
  * [url] is null/empty or the cover has no usable color.
  *
  * ```
  * val accent by rememberArtworkAccent(nowPlaying?.coverUrl)
- * ShadeTubeTheme(artworkAccent = accent) { AppRoot() }
+ * BlankTheme(artworkAccent = accent) { AppRoot() }
  * ```
  */
 @Composable

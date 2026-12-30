@@ -68,7 +68,7 @@ data class ParsedPlaylist(
 )
 
 /**
- * Playlist files (port of app/PlaylistIO): writing a list of songs as M3U8 / CSV / XSPF / ShadeTube JSON, and reading
+ * Playlist files (port of app/PlaylistIO): writing a list of songs as M3U8 / CSV / XSPF / Blank JSON, and reading
  * those formats (plus the CSV of common Spotify exporters) back into songs. Pure (no UI, no network): the flows and
  * the resolving of what a file names are [PlaylistTransfer]. Input / output are streams (the UI uses SAF pickers).
  *
@@ -80,16 +80,16 @@ data class ParsedPlaylist(
  *    Duration (m:ss), Duration (ms), Spotify URI, MusicBrainz ID, YouTube video ID, Added at (ISO 8601 UTC), File.
  *    Cells a spreadsheet would run as a formula (= + - @ first) get a leading apostrophe.
  *  - XSPF: location (file:/// URI or URL), identifier, title, creator, album, duration.
- *  - JSON: ShadeTube's own format ("shadetube.playlist" v1): every field a song has, so a list round-trips exactly.
+ *  - JSON: Blank's own format ("shadetube.playlist" v1): every field a song has, so a list round-trips exactly.
  *
  * Reading (UTF-8 with or without a BOM, UTF-16 with a BOM, else the ANSI code page of the device language)
  *  - M3U / M3U8: local paths (absolute, relative to the playlist's folder, file:// URIs; Android: content:// URIs)
  *    and Spotify / YouTube / MusicBrainz links; #EXTINF gives the title / artists / duration.
- *  - CSV: delimiter auto-detected (, ; tab), quotes, a header row mapped by name: ShadeTube's, Exportify's ("Track
+ *  - CSV: delimiter auto-detected (, ; tab), quotes, a header row mapped by name: Blank's, Exportify's ("Track
  *    URI", "Track Name", "Artist Name(s)", "Album Name", "Duration (ms)" / "Track Duration (ms)", "Added At"),
  *    TuneMyMusic's ("Track name", "Artist name", "Album", "Spotify - id"), Soundiiz's ("title", "artist", "album")
  *    and similar generic headers; without one, "Artist - Title" lines.
- *  - XSPF, ShadeTube JSON.
+ *  - XSPF, Blank JSON.
  * A row becomes a song with the best id it names: spotify:track:<id>, a MusicBrainz recording, "yt:<video>" (the
  * video pinned as the source), a local file (read later), else "import:<hash of title + artist>" (matched on YouTube
  * by name, like the stats history import). Rows that name no song are reported with their line number.
@@ -287,7 +287,7 @@ object PlaylistIO {
         return -1
     }
 
-    /** A cell as written: ShadeTube's formula guard ("'=...") comes off. */
+    /** A cell as written: Blank's formula guard ("'=...") comes off. */
     private fun cellText(row: List<String>, col: Int): String {
         if (col < 0 || col >= row.size) return ""
         val v = trim(row[col])
@@ -698,7 +698,7 @@ object PlaylistIO {
     fun writeXspf(name: String, rows: List<ExportRow>): String {
         val out = StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<playlist version=\"1\" xmlns=\"http://xspf.org/ns/0/\">\n")
         if (name.isNotEmpty()) out.append("  <title>").append(xmlEscape(name)).append("</title>\n")
-        out.append("  <creator>ShadeTube</creator>\n  <trackList>\n")
+        out.append("  <creator>Blank</creator>\n  <trackList>\n")
         for (r in rows) {
             val t = r.track
             out.append("    <track>\n")

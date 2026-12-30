@@ -18,6 +18,20 @@
   <a href="https://github.com/RealSujal/Blank/issues">Report an issue</a>
 </p>
 
+## v0.1.9 development
+
+### Optional Blank add-on sync
+Open **Settings → Add-ons → Blank add-on sync → Create Blank account**. Save the generated private sign-in key in a password manager before enabling sync. This key is the entire login. Anyone who has it can restore your add-ons and there is no password reset.
+
+Blank encrypts add-on links, labels, tiers, order and switches on-device before sending them to a Cloudflare Worker and D1 database. Spotify credentials, music and listening history are excluded. The service receives a derived access token and encrypted backup. Cloudflare processes your IP for rate limiting. Backup size is limited to 32 KiB after encoding.
+
+Changes upload automatically while Blank runs. After reinstalling, enter the key and choose **Sign in and restore** to replace the device’s add-on list. Each installation maintains its own local copy. Changes from another device require a fresh restore. If uploads conflict, save your key before disconnecting and restoring the latest copy. Disconnect keeps the cloud copy. Delete backup removes the remote record while leaving local add-ons intact.
+
+
+Search results share a continuous accent gradient with the search field and status bar. Expanded artwork uses a slightly taller edge-to-edge cover that blends into a background sampled from the lower edge of the cover. Expanded stats appear directly on that color without a black strip. The Local device playlist only shows your files. Existing download directories remain readable after the Blank rename.
+
+JioSaavn metadata matching and manifest catalog searches have separate implementations. JioSaavn normalizes encoded punctuation and spacing and accepts a text artist credit when structured credits are absent. Song Info can distinguish empty searches, recording mismatches, missing renditions and cached misses. The external details service is unchanged.
+
 ## Start listening
 
 1. On Android 9 or newer, download the Android APK from [Blank releases](https://github.com/RealSujal/Blank/releases).
@@ -33,6 +47,7 @@ Blank uses Spotify for catalog and library features. Audio from other providers 
 | Library | Browse category tiles and charts, scroll for more search results, and open scanned songs from the Local playlist. Edit playlists, change covers and save songs to multiple lists. |
 | Now Playing | Follow synced lyrics, open the queue and inspect the playing source, codec and sample rate in **Song Info**. |
 | Transitions | Choose **Settings → Playback → Crossfade**. Set 1–12 seconds for overlap or Off for gapless playback. Consecutive tracks from the same album stay gapless. Mixing requires normal speed and a prepared next track. |
+| Queue | Swipe right to add a song below Now Playing. Additional picks play in the order you added them, before the rest of the album or playlist. Swiping a recommendation in Up next moves it out of Autoplay. |
 | Autoplay | With Spotify connected and repeat off, turn on **Autoplay similar songs** under Playback. Blank asks for related tracks near the end of the queue and skips blocked songs and previously queued IDs. |
 | Offline | Play local files and manage downloads where available. |
 | Appearance | Choose light, dark or system mode. Artwork accents adapt to the background. Reduced motion is available. |
@@ -56,7 +71,7 @@ JioSaavn and YouTube are available on a fresh install. Open **Settings → Add-o
 | Source | When it's used |
 | --- | --- |
 | Muzo | Connect in your browser and check daily credit usage in Add-ons. Blank requests lossless playback for the current song and avoids speculative Muzo searches. |
-| JioSaavn | For eligible Spotify songs on High or Lossless, Blank searches JioSaavn directly using title and artist. It checks the recording, duration and 320 kbps availability, then sends up to three matching IDs to [saavn.sumit.co](https://github.com/sumitkolhe/jiosaavn-api) in one request for playback links. Audio comes from the Saavn CDN. If 320 kbps is unavailable, Blank can use 160 kbps. |
+| JioSaavn | For eligible Spotify songs on High or Lossless, Blank searches JioSaavn directly using title and artist. It checks the recording, duration and 320 kbps availability, then sends up to three matching IDs to [saavn.sumit.co](https://github.com/sumitkolhe/jiosaavn-api) in one request for playback links. Audio comes from the Saavn CDN. The 320 kbps flag describes catalog availability. Blank can also use 160 kbps. The details service can rate-limit requests or return no usable match, in which case Blank can fall back to YouTube if enabled. Check the source in **Song Info** and enable **Settings → Miscellaneous → Stats for nerds** to see the codec and bitrate when available. |
 | YouTube | Last fallback when an earlier source fails or has no confident match. Normal quality selects YouTube directly. |
 
 **Settings → Add-ons** also accepts personal HTTPS manifest links. Drag sources to change their priority. Treat your link like a password and only use providers you trust. They receive search terms and can see your connection. Blank reads data from manifests and does not run provider code.

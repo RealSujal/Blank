@@ -208,7 +208,7 @@ fun SegmentedPill(
 // ------------------------------------------------------------------ snackbar
 
 /**
- * Snackbar host with the ShadeTube style (min 48, surface3, 12 corners, 16 padding, bodyMedium text1, action
+ * Snackbar host with the Blank style (min 48, surface3, 12 corners, 16 padding, bodyMedium text1, action
  * labelLarge accent). Place it above nav bar + mini player: `Modifier.padding(bottom = ShadeDimens.snackbarBottom)`.
  */
 @Composable

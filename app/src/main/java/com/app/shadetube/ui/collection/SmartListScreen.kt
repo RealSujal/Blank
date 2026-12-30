@@ -44,7 +44,7 @@ import com.app.shadetube.ui.home.totalDurationText
 import com.app.shadetube.ui.nav.LocalNavigator
 import com.app.shadetube.ui.nav.TrackMenuContext
 import com.app.shadetube.ui.theme.ShadeTheme
-import com.app.shadetube.ui.theme.ShadeTubeThemeOf
+import com.app.shadetube.ui.theme.BlankThemeOf
 
 @Composable
 fun SmartListScreen(contentPadding: PaddingValues, id: String) {
@@ -174,7 +174,7 @@ private fun SmartListPreview() {
     val tracks = List(8) { i ->
         Track(id = "t$i", name = "Şarkı ${i + 1}", artists = listOf(ArtistRef("a", "Mira Tan")), durationMs = 210_000)
     }
-    ShadeTubeThemeOf {
+    BlankThemeOf {
         SmartListContent(
             SmartList("month", SmartLists.Kind.Month, tracks = tracks, streams = 64),
             loading = false, now = NowPlayingState(), playingThis = false, downloaded = emptySet(),

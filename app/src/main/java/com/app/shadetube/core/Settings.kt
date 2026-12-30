@@ -247,7 +247,7 @@ data class Settings(
 
 /**
  * Owner of the live [Settings]. Thread-safe; every change is saved (debounced 500 ms, atomic write).
- * Call [load] once at startup (ShadeTubeApp) before anything reads settings.
+ * Call [load] once at startup (BlankApp) before anything reads settings.
  */
 object SettingsStore {
     private val state = MutableStateFlow(Settings())

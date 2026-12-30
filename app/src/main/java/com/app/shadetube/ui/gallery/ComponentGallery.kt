@@ -81,7 +81,7 @@ import com.app.shadetube.ui.theme.AccentPresets
 import com.app.shadetube.ui.theme.ShadeMono
 import com.app.shadetube.ui.theme.ShadeRadius
 import com.app.shadetube.ui.theme.ShadeTheme
-import com.app.shadetube.ui.theme.ShadeTubeThemeOf
+import com.app.shadetube.ui.theme.BlankThemeOf
 import com.app.shadetube.ui.theme.clampAccent
 
 /**
@@ -303,29 +303,29 @@ private fun Gap() = Spacer(Modifier.height(24.dp))
 @Preview(name = "Dark · amber (from artwork)", widthDp = 412, heightDp = 3000, showBackground = true, backgroundColor = 0xFF0B0C10)
 @Composable
 private fun GalleryDarkPreview() {
-    ShadeTubeThemeOf(darkTheme = true, accentMode = AccentMode.Dynamic, artworkAccent = Color(0xFFE08A2C)) { ComponentGallery() }
+    BlankThemeOf(darkTheme = true, accentMode = AccentMode.Dynamic, artworkAccent = Color(0xFFE08A2C)) { ComponentGallery() }
 }
 
 @Preview(name = "Dark · turquoise", widthDp = 412, heightDp = 3000, showBackground = true, backgroundColor = 0xFF0B0C10)
 @Composable
 private fun GalleryDarkTurquoisePreview() {
-    ShadeTubeThemeOf(darkTheme = true, accentMode = AccentMode.Fixed, fixedAccent = AccentPresets.turkuaz) { ComponentGallery() }
+    BlankThemeOf(darkTheme = true, accentMode = AccentMode.Fixed, fixedAccent = AccentPresets.turkuaz) { ComponentGallery() }
 }
 
 @Preview(name = "Light · rose", widthDp = 412, heightDp = 3000, showBackground = true, backgroundColor = 0xFFF7F6F1)
 @Composable
 private fun GalleryLightPreview() {
-    ShadeTubeThemeOf(darkTheme = false, accentMode = AccentMode.Fixed, fixedAccent = AccentPresets.gul) { ComponentGallery() }
+    BlankThemeOf(darkTheme = false, accentMode = AccentMode.Fixed, fixedAccent = AccentPresets.gul) { ComponentGallery() }
 }
 
 @Preview(name = "Dark · neutral fallback, reduce motion", widthDp = 412, heightDp = 3000, showBackground = true, backgroundColor = 0xFF0B0C10)
 @Composable
 private fun GalleryNeutralPreview() {
-    ShadeTubeThemeOf(darkTheme = true, accentMode = AccentMode.Dynamic, artworkAccent = null, reduceMotion = true) { ComponentGallery() }
+    BlankThemeOf(darkTheme = true, accentMode = AccentMode.Dynamic, artworkAccent = null, reduceMotion = true) { ComponentGallery() }
 }
 
 @Preview(name = "Dialog", widthDp = 412, heightDp = 400)
 @Composable
 private fun DialogPreview() {
-    ShadeTubeThemeOf(darkTheme = true, fixedAccent = AccentPresets.gul, accentMode = AccentMode.Fixed) { DialogGallery() }
+    BlankThemeOf(darkTheme = true, fixedAccent = AccentPresets.gul, accentMode = AccentMode.Fixed) { DialogGallery() }
 }

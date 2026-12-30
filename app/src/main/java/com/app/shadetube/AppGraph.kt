@@ -117,7 +117,7 @@ import kotlin.coroutines.cancellation.CancellationException
 /**
  * Composition root (port of app/App + AppContext): owns the long-lived services, constructs each once in dependency
  * order and wires them together. The UI reaches services only through this object (directly or via ViewModels that
- * read these properties). Built by [ShadeTubeApp.onCreate] on the main thread, so a process started for a media button,
+ * read these properties). Built by [BlankApp.onCreate] on the main thread, so a process started for a media button,
  * Android Auto or a worker finds everything ready. See docs/ARCHITECTURE.md.
  */
 @SuppressLint("StaticFieldLeak") // only the application context (and services holding it) are kept
@@ -228,7 +228,7 @@ object AppGraph {
     // ---- Construction -------------------------------------------------------------------------------------------------
 
     /**
-     * Builds the graph (main thread, once). Order: settings (ShadeTubeApp) -> session / matching / lyrics / podcasts /
+     * Builds the graph (main thread, once). Order: settings (BlankApp) -> session / matching / lyrics / podcasts /
      * radio -> local files -> library -> playback (needs radio + podcasts initialized) -> stats / scrobbling / smart
      * lists -> downloads / sync / transfer -> updater; then the event wiring, the background loads and the lifecycle
      * hooks.

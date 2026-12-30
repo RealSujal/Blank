@@ -273,7 +273,7 @@ class PlaybackService : MediaLibraryService() {
             startIndex: Int,
             startPositionMs: Long,
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
-            // Assistant / Android Auto voice ("play X on ShadeTube"): an item carrying only a search query.
+            // Assistant / Android Auto voice ("play X on Blank"): an item carrying only a search query.
             voice.requestOf(mediaItems)?.let { req ->
                 return voice.setMediaItems(req) { runCatching { onPlaybackResumption(mediaSession, controller).get() }.getOrNull() }
             }

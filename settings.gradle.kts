@@ -22,6 +22,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "ShadeTube"
+rootProject.name = "Blank"
 include(":app")
  

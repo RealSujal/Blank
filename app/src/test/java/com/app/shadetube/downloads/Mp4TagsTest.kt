@@ -114,7 +114,7 @@ class Mp4TagsTest {
         assertEquals("Sanatçı A, Sanatçı B", Mp4Tags.text(items, "©ART"))
         assertEquals("Kesim Albümü", Mp4Tags.text(items, "©alb"))
         assertEquals("Sanatçı A", Mp4Tags.text(items, "aART"))
-        assertEquals("ShadeTube", Mp4Tags.text(items, "©too"))
+        assertEquals("Blank", Mp4Tags.text(items, "©too"))
         assertEquals("satır bir\nsatır iki", Mp4Tags.text(items, "©lyr"))
         assertEquals("-3.25 dB", Mp4Tags.text(items, "----:com.apple.iTunes:REPLAYGAIN_TRACK_GAIN"))
         val trkn = items["trkn"]!!

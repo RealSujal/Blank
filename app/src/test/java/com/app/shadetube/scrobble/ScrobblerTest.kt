@@ -384,7 +384,7 @@ class ScrobblerTest {
         assertEquals("Dönence", (meta["track_name"] as JsonPrimitive).content)
         assertEquals("Sahibinden İhtiyaçtan", (meta["release_name"] as JsonPrimitive).content)
         val info = meta["additional_info"] as JsonObject
-        assertEquals("ShadeTube", (info["submission_client"] as JsonPrimitive).content)
+        assertEquals("Blank", (info["submission_client"] as JsonPrimitive).content)
         assertEquals("180000", (info["duration_ms"] as JsonPrimitive).content)
         val sj = bodies.first { (it["listen_type"] as JsonPrimitive).content == "single" }
         val listen = (sj["payload"] as JsonArray)[0] as JsonObject

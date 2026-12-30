@@ -398,7 +398,7 @@ private val OPEN_SOURCE = listOf(
     OssEntry("Kotlin · kotlinx.coroutines · kotlinx.serialization", "Apache License 2.0"),
     OssEntry("OkHttp · Okio", "Apache License 2.0"),
     OssEntry("Coil", "Apache License 2.0"),
-    // Kotlin port of shadesofdeath/YoutubeExplode (C++, by the ShadeTube author), which is modelled on the C# library
+    // Kotlin port of shadesofdeath/YoutubeExplode (C++, by the Blank author), which is modelled on the C# library
     // Tyrrrz/YoutubeExplode (LGPL-3.0) — same wording as the desktop THIRD_PARTY_NOTICES.md.
     OssEntry("YoutubeExplode (Kotlin port of shadesofdeath/YoutubeExplode)", "modelled on Tyrrrz/YoutubeExplode (LGPL-3.0)"),
     OssEntry("Bricolage Grotesque · Instrument Sans · JetBrains Mono", "SIL Open Font License 1.1"),

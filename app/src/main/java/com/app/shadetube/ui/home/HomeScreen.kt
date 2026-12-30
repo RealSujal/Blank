@@ -103,7 +103,7 @@ import com.app.shadetube.ui.nav.Screen
 import com.app.shadetube.ui.nav.Tab
 import com.app.shadetube.ui.theme.ShadeTextStyles
 import com.app.shadetube.ui.theme.ShadeTheme
-import com.app.shadetube.ui.theme.ShadeTubeThemeOf
+import com.app.shadetube.ui.theme.BlankThemeOf
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -764,7 +764,7 @@ internal fun previewSmartLists() = listOf(
 @Preview(showBackground = true, widthDp = 412, heightDp = 915)
 @Composable
 private fun HomePreview() {
-    ShadeTubeThemeOf {
+    BlankThemeOf {
         HomeContent(
             HomeUi(previewHomeFeed(), profileName = "Deniz", smartLists = previewSmartLists(), week = WeekStats(12 * 3_600_000L + 34 * 60_000L, 214)),
             HomeActions(),
@@ -776,5 +776,5 @@ private fun HomePreview() {
 @Preview(showBackground = true, widthDp = 412, heightDp = 600)
 @Composable
 private fun HomeLoadingPreview() {
-    ShadeTubeThemeOf { HomeContent(HomeUi(HomeFeed.Loading), HomeActions(), PaddingValues()) }
+    BlankThemeOf { HomeContent(HomeUi(HomeFeed.Loading), HomeActions(), PaddingValues()) }
 }

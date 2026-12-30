@@ -688,7 +688,7 @@ class AltSource(baseClient: OkHttpClient = Http.client) {
         const val PROBE_BYTES = 16L
         const val USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Safari/537.36 " +
-                "ShadeTube/0.1"
+                "Blank/0.1"
 
         private const val BUDGET_NANOS = BUDGET_MS * 1_000_000
         private const val DEMOTE_FOR_NANOS = DEMOTE_FOR_MS * 1_000_000

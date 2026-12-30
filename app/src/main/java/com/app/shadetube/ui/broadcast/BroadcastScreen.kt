@@ -44,7 +44,7 @@ import com.app.shadetube.ui.nav.BroadcastTab
 import com.app.shadetube.ui.nav.LocalNavigator
 import com.app.shadetube.ui.nav.RadioListKind
 import com.app.shadetube.ui.theme.ShadeTheme
-import com.app.shadetube.ui.theme.ShadeTubeThemeOf
+import com.app.shadetube.ui.theme.BlankThemeOf
 
 /** Yayın tab (SCREENS 16 / 17): title, Radyo | Podcast segment, then the radio or podcasts page. */
 @Composable
@@ -178,5 +178,5 @@ fun PodcastEpisodeScreen(contentPadding: PaddingValues, episodeId: String) {
 @Preview(backgroundColor = 0xFF0B0C10, showBackground = true, widthDp = 412)
 @Composable
 private fun BroadcastHeaderPreview() {
-    ShadeTubeThemeOf { BroadcastHeader(0) {} }
+    BlankThemeOf { BroadcastHeader(0) {} }
 }

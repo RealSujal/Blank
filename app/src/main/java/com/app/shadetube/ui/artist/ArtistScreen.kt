@@ -96,7 +96,7 @@ import com.app.shadetube.ui.nav.LocalNavigator
 import com.app.shadetube.ui.nav.TrackMenuContext
 import com.app.shadetube.ui.theme.ShadeMono
 import com.app.shadetube.ui.theme.ShadeTheme
-import com.app.shadetube.ui.theme.ShadeTubeThemeOf
+import com.app.shadetube.ui.theme.BlankThemeOf
 
 /** "Popüler" rows shown before "Daha fazla göster". */
 private const val POPULAR_COLLAPSED = 5
@@ -452,7 +452,7 @@ private fun ArtistPreview() {
         ArtistSection.Releases(ArtistSection.Releases.Kind.SinglesAndEps, page.singles.map { LibraryBrowser.browseAlbumCard(it, false) }),
         ArtistSection.Similar(page.similar.map { LibraryBrowser.browseArtistCard(it) }),
     )
-    ShadeTubeThemeOf {
+    BlankThemeOf {
         ArtistContent(ArtistLoad.Ready(page, hero, sections), false, NowPlayingState(), "", ArtistActions(), PaddingValues())
     }
 }

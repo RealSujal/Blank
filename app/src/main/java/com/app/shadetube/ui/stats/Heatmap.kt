@@ -42,7 +42,7 @@ import com.app.shadetube.ui.settings.durationText
 import com.app.shadetube.ui.theme.ShadeMono
 import com.app.shadetube.ui.theme.ShadeRadius
 import com.app.shadetube.ui.theme.ShadeTheme
-import com.app.shadetube.ui.theme.ShadeTubeThemeOf
+import com.app.shadetube.ui.theme.BlankThemeOf
 import java.time.DayOfWeek
 import java.time.format.TextStyle
 import kotlin.math.pow
@@ -159,7 +159,7 @@ private fun HeatmapPreview() {
     val map = StatsHeatmap()
     for (d in 0 until 7) for (h in 0 until 24) map.ms[d * 24 + h] = (((d + 1) * (h % 7 + 1) * 37_000L) % 3_600_000L)
     map.maxMs = map.ms.max()
-    ShadeTubeThemeOf {
+    BlankThemeOf {
         Box(Modifier.background(ShadeTheme.extras.surface0).padding(20.dp)) { Heatmap(map) }
     }
 }

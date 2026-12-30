@@ -42,7 +42,7 @@ interface VoiceCatalog {
  * MediaStore ones (EXTRA_MEDIA_FOCUS, EXTRA_MEDIA_TITLE / ARTIST / ALBUM / PLAYLIST / GENRE).
  */
 data class VoiceRequest(
-    /** The spoken text, cleaned ("on ShadeTube" removed). Empty = "play some music": resume / something sensible. */
+    /** The spoken text, cleaned ("on Blank" removed). Empty = "play some music": resume / something sensible. */
     val query: String,
     val focus: Focus = Focus.Any,
     val title: String = "",
@@ -106,16 +106,16 @@ data class VoiceRequest(
         }
 
         private val appSuffix = Regex(
-            """\s+(?:(?:on|in|with|from|using)\s+shade\s*tube|shade\s*tube(?:['’]?(?:da|de|ta|te|dan|den|tan|ten|la|le|yla|yle))?(?:\s+ile)?)\s*$""",
+            """\s+(?:(?:on|in|with|from|using)\s+(?:blank|shade\s*tube)|(?:blank|shade\s*tube)(?:['’]?(?:da|de|ta|te|dan|den|tan|ten|la|le|yla|yle))?(?:\s+ile)?)\s*$""",
             RegexOption.IGNORE_CASE,
         )
         private val verbs = Regex("""^(?:play|listen to)\s+|\s+(?:çal|oynat|dinle|aç)$""", RegexOption.IGNORE_CASE)
 
-        /** "Tarkan on ShadeTube" / "ShadeTube'da Tarkan çal" leftovers removed; whitespace collapsed. */
+        /** "Tarkan on Blank" / "Blank'da Tarkan çal" leftovers removed; whitespace collapsed. */
         fun cleanQuery(raw: String): String {
             var q = raw.trim().replace(Regex("""\s+"""), " ")
             q = q.replace(appSuffix, "")
-            q = q.replace(Regex("""^shade\s*tube(?:['’]?(?:da|de|ta|te))?\s+""", RegexOption.IGNORE_CASE), "")
+            q = q.replace(Regex("""^(?:blank|shade\s*tube)(?:['’]?(?:da|de|ta|te))?\s+""", RegexOption.IGNORE_CASE), "")
             q = q.replace(verbs, "")
             return q.trim()
         }

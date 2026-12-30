@@ -12,7 +12,7 @@ import com.app.shadetube.playback.PlaybackModule
 import kotlinx.coroutines.launch
 
 /**
- * The target of `android.media.action.MEDIA_PLAY_FROM_SEARCH` ("Ok Google, play Tarkan on ShadeTube", other apps'
+ * The target of `android.media.action.MEDIA_PLAY_FROM_SEARCH` ("Ok Google, play Tarkan on Blank", other apps'
  * play-from-search intents): an invisible trampoline that resolves the query through [VoiceSearch], starts it on the
  * player and opens Now Playing (staying in front until playback is requested keeps the foreground-service start of
  * the media session allowed). Nothing found: a short toast and the app opens as it was.

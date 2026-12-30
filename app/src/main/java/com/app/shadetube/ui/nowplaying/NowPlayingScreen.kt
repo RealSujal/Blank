@@ -258,8 +258,17 @@ fun NowPlayingScreen(panel: NowPlayingPanel, panelRequest: Int, onClose: () -> U
         var toolsRequest by remember { mutableIntStateOf(0) }
         val immersive = mode == "Expanded" && kind == ItemKind.Song && bigUrl != null && maxWidth < maxHeight && maxHeight >= 620.dp
         if (immersive) {
-            Box(Modifier.fillMaxSize().background(ShadeTheme.extras.surface0)) {
-                Artwork(bigUrl, coverModifier.fillMaxWidth().fillMaxHeight(.68f)
+            val tint = com.app.shadetube.ui.theme.LocalArtworkColor.current
+            val context = LocalContext.current.applicationContext
+            var edge by remember(bigUrl) { mutableStateOf<Color?>(null) }
+            LaunchedEffect(bigUrl) {
+                edge = bigUrl?.let { com.app.shadetube.ui.theme.ArtworkAccent.extract(context, it, edge = true) }
+            }
+            val base = if (x.isDark) edge ?: androidx.compose.ui.graphics.lerp(x.surface0, tint, .24f)
+                else androidx.compose.ui.graphics.lerp(x.surface0, edge ?: tint, .18f)
+            val artHeight = minOf(maxWidth * 1.16f, maxHeight * .62f)
+            Box(Modifier.fillMaxSize().background(base)) {
+                Artwork(bigUrl, coverModifier.fillMaxWidth().height(artHeight)
                     .draggable(rememberDraggableState { pull = (pull + it).coerceAtLeast(0f) },
                         Orientation.Vertical, enabled = !sheet.isExpanded,
                         onDragStarted = { dragging = true },
@@ -270,10 +279,10 @@ fun NowPlayingScreen(panel: NowPlayingPanel, panelRequest: Int, onClose: () -> U
                         }).graphicsLayer {
                     alpha = f
                 }, shape = RectangleShape, fullCover = true, onFailure = { bigUrl?.let { failed = failed + it } })
-                val base = ShadeTheme.extras.surface0
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-                    0f to base.copy(alpha = .65f), .18f to Color.Transparent, .39f to Color.Transparent,
-                    .54f to base.copy(alpha = .75f), .68f to base, 1f to base
+                Box(Modifier.fillMaxWidth().height(artHeight).background(Brush.verticalGradient(
+                    0f to x.surface0.copy(alpha = .42f), .21f to Color.Transparent,
+                    .60f to Color.Transparent, .76f to base.copy(alpha = .19f),
+                    .89f to base.copy(alpha = .68f), 1f to base
                 )))
             }
         } else Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
@@ -753,7 +762,7 @@ private fun FullPlayer(
         Column(modifier) {
             Spacer(Modifier.height(12.dp))
             if (immersive) Box(Modifier.weight(1f).fillMaxWidth()) {
-                ArtworkStats(Modifier.align(Alignment.BottomCenter))
+                ArtworkStats(Modifier.align(Alignment.BottomCenter), expanded = true)
             } else androidx.compose.foundation.layout.BoxWithConstraints(
                 Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp)
             ) {
@@ -940,7 +949,7 @@ internal fun rememberOutputLabel(): Pair<String, Boolean> {
 }
 
 @Composable
-private fun ArtworkStats(modifier: Modifier) {
+private fun ArtworkStats(modifier: Modifier, expanded: Boolean = false) {
     val settings by com.app.shadetube.core.SettingsStore.flow.collectAsStateWithLifecycle()
     if (!settings.statsForNerds) return
     val audio by AppGraph.player.facts.collectAsStateWithLifecycle()
@@ -948,9 +957,9 @@ private fun ArtworkStats(modifier: Modifier) {
     val label = remember(facts) { facts.statsLabel() }
     Text(
         label, modifier.fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .68f))))
+            .then(if (expanded) Modifier else Modifier.background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .68f)))))
             .padding(start = 5.dp, end = 5.dp, top = 19.dp, bottom = 7.dp),
-        color = Color.White.copy(alpha = .88f), fontSize = 11.sp, lineHeight = 14.sp,
+        color = (if (expanded) ShadeTheme.extras.text1 else Color.White).copy(alpha = .88f), fontSize = 11.sp, lineHeight = 14.sp,
         textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 2,
     )
 }

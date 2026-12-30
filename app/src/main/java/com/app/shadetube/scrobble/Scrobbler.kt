@@ -884,7 +884,7 @@ class Scrobbler(
         const val LASTFM_API = "https://ws.audioscrobbler.com/2.0/"
         const val LASTFM_AUTH_PAGE = "https://www.last.fm/api/auth/"
         const val LB_API = "https://api.listenbrainz.org/1/"
-        const val USER_AGENT = "ShadeTube/0.2 (Android; scrobbler)"
+        const val USER_AGENT = "Blank/0.2 (Android; scrobbler)"
         /** Per service; oldest dropped beyond this. */
         const val MAX_QUEUE = 500
         /** track.scrobble accepts up to 50 per call. */
@@ -916,9 +916,9 @@ class Scrobbler(
         /** One ListenBrainz listen; [listenedAt] 0 = playing_now. */
         internal fun lbListen(t: ScrobbleTrack, listenedAt: Long): JsonObject {
             val info = linkedMapOf<String, JsonElement>(
-                "submission_client" to JsonPrimitive("ShadeTube"),
+                "submission_client" to JsonPrimitive("Blank"),
                 "submission_client_version" to JsonPrimitive("0.2"),
-                "media_player" to JsonPrimitive("ShadeTube"),
+                "media_player" to JsonPrimitive("Blank"),
             )
             if (t.durationMs > 0) info["duration_ms"] = JsonPrimitive(t.durationMs)
             val meta = linkedMapOf<String, JsonElement>(

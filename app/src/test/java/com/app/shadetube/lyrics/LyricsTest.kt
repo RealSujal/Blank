@@ -137,7 +137,7 @@ class LyricsTest {
 
         // toLrc round trip (with words and metadata).
         val lrc = Lrc.toLrc(w, "T", "A", "Al")
-        assertTrue(lrc.contains("[ti:T]") && lrc.contains("[by:ShadeTube]"))
+        assertTrue(lrc.contains("[ti:T]") && lrc.contains("[by:Blank]"))
         val back = Lrc.parse(lrc)
         assertTrue(back.synced)
         assertEquals(w.lines.size, back.lines.size)
@@ -603,7 +603,7 @@ class LyricsTest {
         val t = com.app.shadetube.catalog.Track(name = "Song", artists = listOf(com.app.shadetube.catalog.ArtistRef(name = "Art")))
         assertTrue(service.writeLyricsSidecar(audio, l, t))
         val text = File(dir, "Song.lrc").readText()
-        assertTrue(text.startsWith("﻿[ti:Song]\n[ar:Art]\n[by:ShadeTube]\n[00:01.00]A"))
+        assertTrue(text.startsWith("﻿[ti:Song]\n[ar:Art]\n[by:Blank]\n[00:01.00]A"))
         assertEquals(l.lines, LocalLyrics.readLocal(audio)!!.lines)
         assertFalse(service.writeLyricsSidecar(audio, Lrc.parse("plain"), t))
     }

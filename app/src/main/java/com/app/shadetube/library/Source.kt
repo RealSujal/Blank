@@ -42,7 +42,7 @@ sealed interface SourceLabel {
 }
 
 /**
- * The catalog "source" seam (port of app/Source). ShadeTube shows Spotify data when the user is logged in and
+ * The catalog "source" seam (port of app/Source). Blank shows Spotify data when the user is logged in and
  * MusicBrainz's open catalog otherwise. Pages don't branch on this themselves: they capture the active Spotify account
  * when they start loading ([activeApi]) and call these dispatchers. Detail lookups route by id — a "spotify:*" URI
  * goes to Spotify, an MBID goes to MusicBrainz — so mixed histories keep working.

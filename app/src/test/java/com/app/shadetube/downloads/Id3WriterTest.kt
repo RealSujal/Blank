@@ -90,7 +90,7 @@ class Id3WriterTest {
         assertEquals("Artist A", text(byId.getValue("TPE2")))
         assertEquals("7", text(byId.getValue("TRCK")))
         assertEquals("2021", text(byId.getValue("TYER")))
-        assertEquals("ShadeTube", text(byId.getValue("TSSE")))
+        assertEquals("Blank", text(byId.getValue("TSSE")))
 
         // APIC: enc 0, "image/jpeg\0", type 3 (front cover), empty description, picture.
         val apic = byId.getValue("APIC").data

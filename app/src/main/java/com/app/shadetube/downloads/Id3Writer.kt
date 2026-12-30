@@ -5,7 +5,7 @@ import java.util.Locale
 
 /**
  * ID3v2.3 tag of MP3 downloads (port of the C++ Downloader's tag builder): TIT2 / TPE1 / TALB / TPE2 / TRCK / TYER /
- * TSSE "ShadeTube", an APIC front cover, a TXXX "REPLAYGAIN_TRACK_GAIN", USLT plain lyrics and SYLT synced lyrics (ms).
+ * TSSE "Blank", an APIC front cover, a TXXX "REPLAYGAIN_TRACK_GAIN", USLT plain lyrics and SYLT synced lyrics (ms).
  *
  * ID3v2.3 knows only ISO-8859-1 (0) and UTF-16 with a BOM (1); UTF-8 (3) is v2.4 and strict readers (the Windows
  * property system, some car stereos) ignore such frames, so text is UTF-16LE with a BOM. Frame sizes are plain 32-bit
@@ -40,7 +40,7 @@ object Id3Writer {
         textFrame(frames, "TPE2", t.albumArtist)
         if (t.trackNumber > 0) textFrame(frames, "TRCK", t.trackNumber.toString())
         textFrame(frames, "TYER", if (t.year.length >= 4) t.year.substring(0, 4) else t.year)
-        textFrame(frames, "TSSE", "ShadeTube")
+        textFrame(frames, "TSSE", "Blank")
         t.cover?.let { apicFrame(frames, it) }
         t.replayGainDb?.let { replayGainFrame(frames, it) }
         frames.write(lyricsFrames(t.lyricsText, t.syncedLyrics))

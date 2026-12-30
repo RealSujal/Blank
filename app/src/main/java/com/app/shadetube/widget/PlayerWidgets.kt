@@ -66,7 +66,7 @@ import com.app.shadetube.ui.theme.ShadeLight
  * Home-screen widgets (design handoff README "Widget (Glance) ve bildirim", SCREENS #25):
  *  - 4×1: cover 48 + title / artist + previous / play-pause / next.
  *  - 4×2: cover 96 + title / artist + progress + shuffle / previous / play-pause / next / like.
- * Background surface2 with Material You (dynamic colors on Android 12+, the ShadeTube palette below), the accent only
+ * Background surface2 with Material You (dynamic colors on Android 12+, the Blank palette below), the accent only
  * on the play button, progress and active toggles. Tapping the widget opens Now Playing; with nothing loaded the
  * widget says "Bir şey çal" and its play button starts something.
  */
@@ -108,7 +108,7 @@ class PlayerWidgetLargeReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = PlayerWidgetLarge()
 }
 
-/** Material You on Android 12+, else the ShadeTube neutral palette (widgetBackground = secondaryContainer = surface2). */
+/** Material You on Android 12+, else the Blank neutral palette (widgetBackground = secondaryContainer = surface2). */
 internal object WidgetColors {
     private val fallback: ColorProviders = ColorProviders(
         light = lightColorScheme(

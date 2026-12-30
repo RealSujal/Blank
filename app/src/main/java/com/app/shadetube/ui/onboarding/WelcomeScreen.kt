@@ -66,7 +66,7 @@ import com.app.shadetube.ui.components.coverGlow
 import com.app.shadetube.ui.nav.LocalNavigator
 import com.app.shadetube.ui.theme.ShadeMotion
 import com.app.shadetube.ui.theme.ShadeTheme
-import com.app.shadetube.ui.theme.ShadeTubeThemeOf
+import com.app.shadetube.ui.theme.BlankThemeOf
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -321,11 +321,11 @@ private fun appSettingsIntent(context: Context) =
 @Preview(backgroundColor = 0xFF0B0C10, showBackground = true, widthDp = 412, heightDp = 860)
 @Composable
 private fun WelcomePagePreview() {
-    ShadeTubeThemeOf { WelcomePage(connecting = false, onConnect = {}, onExplore = {}) }
+    BlankThemeOf { WelcomePage(connecting = false, onConnect = {}, onExplore = {}) }
 }
 
 @Preview(backgroundColor = 0xFF0B0C10, showBackground = true, widthDp = 412, heightDp = 860)
 @Composable
 private fun PermissionStepPreview() {
-    ShadeTubeThemeOf { PermissionStep(OnboardingPermission.Audio, 1, 2, denied = true, onResult = {}, onSkip = {}) }
+    BlankThemeOf { PermissionStep(OnboardingPermission.Audio, 1, 2, denied = true, onResult = {}, onSkip = {}) }
 }

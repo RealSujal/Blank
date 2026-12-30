@@ -87,7 +87,7 @@ import com.app.shadetube.ui.nav.Screen
 import com.app.shadetube.ui.nav.TrackMenuContext
 import com.app.shadetube.ui.theme.ShadeMono
 import com.app.shadetube.ui.theme.ShadeTheme
-import com.app.shadetube.ui.theme.ShadeTubeThemeOf
+import com.app.shadetube.ui.theme.BlankThemeOf
 
 private enum class LibrarySheet { None, Add, Sort }
 
@@ -490,7 +490,7 @@ private fun LibraryPreview() {
         Card("Gece Sürüşü $i", CardSubtitle.Songs(42 + i), destination = Destination.Playlist("p$i"), placeholder = CardPlaceholder.Playlist)
     }
     val view = LibraryView(null, LibraryTab.Playlists, false, cards, emptyList(), null, true)
-    ShadeTubeThemeOf {
+    BlankThemeOf {
         LibraryContent(LibraryUi(view, false, LibraryTab.Playlists, LibrarySort.Recent, grid = false), LibraryActions(), PaddingValues())
     }
 }
@@ -502,7 +502,7 @@ private fun LibraryGridPreview() {
         Card("Albüm $i", CardSubtitle.ArtistYear("Mira Tan", "2024"), destination = Destination.Album("a$i"))
     }
     val view = LibraryView(null, LibraryTab.Albums, false, cards, listOf(Track(name = "x", artists = listOf(ArtistRef("", "y")))), null, true)
-    ShadeTubeThemeOf {
+    BlankThemeOf {
         LibraryContent(LibraryUi(view, false, LibraryTab.Albums, LibrarySort.Name, grid = true), LibraryActions(), PaddingValues())
     }
 }

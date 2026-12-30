@@ -52,7 +52,7 @@ import com.app.shadetube.ui.nav.Screen
 import com.app.shadetube.ui.nav.SettingsSection
 import com.app.shadetube.ui.theme.ShadeMono
 import com.app.shadetube.ui.theme.ShadeTheme
-import com.app.shadetube.ui.theme.ShadeTubeThemeOf
+import com.app.shadetube.ui.theme.BlankThemeOf
 
 /** Settings (SCREENS 21): the root list or one of its sections. */
 @Composable
@@ -456,7 +456,7 @@ private fun ListenBrainzCard(
 @Preview(widthDp = 412)
 @Composable
 private fun AccountCardPreview() {
-    ShadeTubeThemeOf {
+    BlankThemeOf {
         Column(Modifier.background(ShadeTheme.extras.surface0).padding(vertical = 16.dp)) {
             AccountCard(SessionState.LoggedIn, UserProfile(id = "spotify:user:deniz", name = "Deniz", username = "deniz"), {}, {})
             Spacer(Modifier.height(12.dp))

@@ -57,7 +57,7 @@ import com.app.shadetube.playback.dsp.EqMath
 import com.app.shadetube.ui.components.ShadeTextButton
 import com.app.shadetube.ui.theme.ShadeMono
 import com.app.shadetube.ui.theme.ShadeTheme
-import com.app.shadetube.ui.theme.ShadeTubeThemeOf
+import com.app.shadetube.ui.theme.BlankThemeOf
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -361,7 +361,7 @@ internal fun PreampSlider(valueDb: Float, enabled: Boolean, onChange: (Float) ->
 @Preview(widthDp = 412, heightDp = 360)
 @Composable
 private fun EqCurvePreview() {
-    ShadeTubeThemeOf {
+    BlankThemeOf {
         Row(Modifier.background(ShadeTheme.extras.surface0).padding(12.dp)) {
             EqCurve(EqMath.presets[7].gainsDb, true, { _, _ -> }, Modifier.weight(1f))
             PreampSlider(-2f, true, {})

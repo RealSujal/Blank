@@ -150,7 +150,7 @@ class StreamFetcher(private val client: OkHttpClient = Http.client) {
         const val MAX_RETRIES = 3
         private val BACKOFF_MS = longArrayOf(400, 1200, 3000)
         private const val USER_AGENT =
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Safari/537.36 ShadeTube/0.1"
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Safari/537.36 Blank/0.1"
 
         fun isGoogleVideo(url: String): Boolean {
             val host = runCatching { java.net.URI(url).host }.getOrNull() ?: return false

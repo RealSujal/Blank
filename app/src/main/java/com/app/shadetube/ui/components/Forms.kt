@@ -57,7 +57,7 @@ import com.app.shadetube.ui.theme.bricolage
 import java.util.Locale
 
 /**
- * Text field in the ShadeTube look: 52 high, 12 corners, [containerColor] (default surface1; surface3 on a surface2
+ * Text field in the Blank look: 52 high, 12 corners, [containerColor] (default surface1; surface3 on a surface2
  * dialog) with a 1dp border ([borderColor], default outlineVariant) that turns accent.outline when focused
  * ([focusHighlight]); optional 24 leading icon text2, hint text3, clear button when not empty ([clearable]).
  * [mono] = ShadeMono.medium text (keys, URLs), [password] hides the text, [keyboardType] Uri also turns autocorrect off.

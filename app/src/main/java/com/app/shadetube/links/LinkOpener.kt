@@ -24,7 +24,7 @@ sealed interface LinkAction {
     /** Not a link: search for the text as usual. */
     data object Search : LinkAction
 
-    /** A link of a known service to something ShadeTube can't open (podcast, user, channel, short link...). */
+    /** A link of a known service to something Blank can't open (podcast, user, channel, short link...). */
     data object Unsupported : LinkAction
 
     /** A Spotify link while logged out: show the connect screen / ask to connect. */

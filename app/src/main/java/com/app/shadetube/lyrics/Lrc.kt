@@ -202,7 +202,7 @@ object Lrc {
         tag("ti", title)
         tag("ar", artist)
         tag("al", album)
-        if (out.isNotEmpty()) out.append("[by:ShadeTube]\n")
+        if (out.isNotEmpty()) out.append("[by:Blank]\n")
         for (line in l.lines) {
             if (!l.synced || line.timeMs < 0) {
                 out.append(line.text).append('\n')

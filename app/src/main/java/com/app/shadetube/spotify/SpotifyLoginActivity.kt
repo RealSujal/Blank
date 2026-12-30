@@ -30,7 +30,7 @@ import com.app.shadetube.core.Log
 /**
  * Spotube-style Spotify login (port of app/LoginWindow): a WebView shows accounts.spotify.com; when the user signs in,
  * Spotify sets the long-lived `sp_dc` cookie on .spotify.com. We watch for it and hand it to [Session.loginWithCookie]
- * — that cookie is all [Auth] needs to mint web-player tokens. No credentials ever pass through ShadeTube.
+ * — that cookie is all [Auth] needs to mint web-player tokens. No credentials ever pass through Blank.
  *
  * Finishes with RESULT_OK once the cookie was captured and handed over; RESULT_CANCELED when the user backs out (back
  * first walks the WebView's own history, like closing the C++ window only at the start page).

@@ -34,10 +34,10 @@ class VoiceSearchTest {
 
     @Test
     fun cleanQueryDropsAppNameAndVerbs() {
-        assertEquals("Tarkan", VoiceRequest.cleanQuery("Tarkan on ShadeTube"))
+        assertEquals("Tarkan", VoiceRequest.cleanQuery("Tarkan on Blank"))
         assertEquals("Tarkan", VoiceRequest.cleanQuery("  play Tarkan  in shade tube "))
-        assertEquals("Tarkan", VoiceRequest.cleanQuery("ShadeTube'da Tarkan çal"))
-        assertEquals("Şımarık", VoiceRequest.cleanQuery("Şımarık ShadeTube'dan"))
+        assertEquals("Tarkan", VoiceRequest.cleanQuery("Blank'da Tarkan çal"))
+        assertEquals("Şımarık", VoiceRequest.cleanQuery("Şımarık Blank'dan"))
         assertEquals("", VoiceRequest.cleanQuery("   "))
         assertEquals("Shade of blue", VoiceRequest.cleanQuery("Shade of blue")) // not the app name
     }
@@ -163,7 +163,7 @@ class VoiceSearchTest {
             { Album() },
             { id -> if (id == "ar1") top else emptyList() },
         )
-        val play = VoiceSearch.resolve(req("Tarkan on ShadeTube"), null)!!
+        val play = VoiceSearch.resolve(req("Tarkan on Blank"), null)!!
         assertEquals(PlayContext("artist:ar1", "Tarkan"), play.context)
         assertEquals(-1, play.startIndex)
         assertEquals(top, play.tracks)

@@ -37,7 +37,7 @@ enum class UpdateError {
     VersionMismatch,
     /** The APK is not signed with the installed app's certificate. */
     SignatureMismatch,
-    /** "Install unknown apps" is not allowed for ShadeTube (open [Updater.installPermissionIntent]). */
+    /** "Install unknown apps" is not allowed for Blank (open [Updater.installPermissionIntent]). */
     InstallPermission,
     /** PackageInstaller refused / failed (detail = its message). */
     InstallFailed,

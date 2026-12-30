@@ -117,78 +117,6 @@ internal object AudioAddon {
             (it.secret != JIO || it.enabled && track.id.startsWith("spotify:track:")) }
 
 
-    // Suppress duplicate metadata misses during the same background upgrade window.
-    private val saavnMisses = object : LinkedHashMap<String, Long>() {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Long>?) = size > 64
-    }
-
-    private suspend fun saavn(track: Track): DirectStream? {
-        if (track.name.isBlank() || track.artistLine.isBlank() || track.durationMs <= 0) return null
-        val url = "https://www.jiosaavn.com/api.php".toHttpUrlOrNull()!!.newBuilder()
-            .addQueryParameter("__call", "search.getResults")
-            .addQueryParameter("_format", "json").addQueryParameter("_marker", "0")
-            .addQueryParameter("api_version", "4").addQueryParameter("ctx", "android")
-            .addQueryParameter("q", baseTitle(track.name) + " " + track.artists.first().name)
-            .addQueryParameter("p", "1").addQueryParameter("n", "10").build()
-        val key = track.id + "|" + track.durationMs + "|" + track.name + "|" + track.artistLine
-        if ((synchronized(saavnMisses) { saavnMisses[key] } ?: Long.MIN_VALUE) > System.nanoTime()) return null
-        val catalog = read(url)
-        if (!catalog["results"].isArray) throw SourceFailure("Invalid JioSaavn catalog response")
-        val ids = saavnIds(catalog, track)
-        val match = if (ids.isEmpty()) null else {
-            val details = "https://saavn.sumit.co/api/songs".toHttpUrlOrNull()!!.newBuilder()
-                .addQueryParameter("ids", ids.keys.joinToString(",")).build()
-            val result = read(details)
-            if (!result["data"].isArray) throw SourceFailure("Invalid JioSaavn song response")
-            saavnMatch(result, track, ids)
-        }
-        if (match == null) synchronized(saavnMisses) { saavnMisses[key] = System.nanoTime() + 10_000_000_000L }
-        return match
-    }
-
-    // Query the catalog once, then resolve only matching IDs in one batch.
-    internal fun saavnIds(json: JsonElement, track: Track): Map<String, Boolean> =
-        json["results"].arr.take(10).mapNotNull { row ->
-            val info = row["more_info"]
-            val id = row.str("id")
-            if (!id.matches(Regex("[a-zA-Z0-9_-]{8}"))) return@mapNotNull null
-            val credits = info["artistMap"]
-            val artist = (credits["primary_artists"].arr + credits["featured_artists"].arr)
-                .map { it.str("name") }.filter(String::isNotBlank).distinct().joinToString(", ")
-            val candidate = com.app.shadetube.core.jsonOf("id" to id,
-                "title" to row.str("title").replace("&amp;", "&").replace("&#039;", "'"),
-                "artist" to artist.replace("&amp;", "&"), "duration" to info.long("duration"))
-            if (bestId(listOf(candidate), track) == null) null else id to info.bool("320kbps")
-        }.sortedByDescending { it.second }.distinctBy { it.first }.take(3).toMap()
-
-    internal fun saavnMatch(json: JsonElement, track: Track, ids: Map<String, Boolean>? = null): DirectStream? {
-        val rows = if (ids != null) json["data"].arr.filter { it.str("id") in ids }.take(3)
-            else json["data"]["results"].arr.ifEmpty { json["results"].arr }.take(8)
-        val candidates = rows.mapIndexed { i, row ->
-            val artist = (row["artists"]["primary"].arr + row["artists"]["featured"].arr)
-                .map { it.str("name") }.filter(String::isNotBlank).distinct().joinToString(", ")
-                .ifBlank { listOf(row.str("primaryArtists"), row.str("featuredArtists")).filter(String::isNotBlank).joinToString(", ") }
-            com.app.shadetube.core.jsonOf("id" to i.toString(), "title" to row.str("name").replace("&amp;", "&"),
-                "artist" to artist, "duration" to row.long("duration"))
-        }
-        // A single release can be missing audio or carry only the lower rendition.
-        // Rank playable rows within each tier without issuing another search.
-        for (tier in listOf("320kbps", "160kbps")) {
-            val playable = rows.mapIndexedNotNull { index, row ->
-                if (tier == "320kbps" && ids?.get(row.str("id")) == false) return@mapIndexedNotNull null
-                val url = row["downloadUrl"].arr.firstNotNullOfOrNull { link ->
-                    if (link.str("quality").replace(" ", "").lowercase() != tier) return@firstNotNullOfOrNull null
-                    publicHttps(link.str("url").ifBlank { link.str("link") })
-                        ?.takeIf { it.host == "aac.saavncdn.com" && it.port == 443 }
-                } ?: return@mapIndexedNotNull null
-                index to url
-            }.toMap()
-            val id = bestId(playable.keys.map { candidates[it] }, track)?.toIntOrNull() ?: continue
-            return DirectStream(playable.getValue(id).toString())
-        }
-        return null
-    }
-
     data class Hit(val audio: DirectStream, val provider: AudioSource, val tier: String)
 
     // Only spend background time on a higher tier. Never trust a quality label alone.
@@ -283,12 +211,12 @@ internal object AudioAddon {
         key(manifest.toString() + "|" + track.id + "|" + track.name + "|" + track.artistLine + "|" + track.durationMs)
 
     private suspend fun cachedMatch(manifest: HttpUrl, track: Track): String? {
-        val prefs = cache ?: return findMatch(manifest, track)
+        val prefs = cache ?: return ManifestCatalog.findMatch(manifest, track)
         val k = matchKey(manifest, track)
         val value = prefs.getString(k, null)
         if (value != null && (value.substringBefore(':').toLongOrNull() ?: 0L) > System.currentTimeMillis())
             return value.substringAfter(':')
-        val id = findMatch(manifest, track) ?: return null
+        val id = ManifestCatalog.findMatch(manifest, track) ?: return null
         if (id.length <= 160 && !id.contains("://")) {
             synchronized(prefs) {
                 val all = prefs.all
@@ -385,7 +313,7 @@ internal object AudioAddon {
     suspend fun resolveWithReason(secret: String, track: Track, tier: String,
         matches: MutableMap<String, String?> = mutableMapOf(), report: (String) -> Unit): DirectStream? {
         try {
-            return withContext(Dispatchers.IO) { if (secret == JIO) saavn(track) else search(secret, track, tier, matches) }
+            return withContext(Dispatchers.IO) { if (secret == JIO) JioSaavnProvider.resolve(track) else search(secret, track, tier, matches) }
                 .also { record(secret, true); if (it == null) report("No confident playable match") }
         } catch (e: SourceFailure) {
             record(secret, false)
@@ -409,7 +337,7 @@ internal object AudioAddon {
     // Treat a featured credit in the title as an artist only when explicitly marked.
     // Keep edition labels (live, acoustic, remix, etc.) in the title.
     private val feature = Regex("""(?i)\s*[\(\[](?:feat\.?|ft\.?|featuring)\s+([^()\[\]]+)[)\]]\s*$""")
-    private fun baseTitle(value: String) = value.replace(feature, "").trim()
+    internal fun baseTitle(value: String) = value.replace(feature, "").trim()
     private fun allCredits(title: String, artist: String): List<String> {
         val featured = feature.find(title)?.groupValues?.get(1).orEmpty()
         return (credits(artist) + credits(featured)).distinct()
@@ -431,28 +359,6 @@ internal object AudioAddon {
             val exact = normalized(track.artistLine) == normalized(it.str("artist"))
             id to (delta + if (exact) 0 else 500)
         }.minByOrNull { it.second }?.first
-    }
-
-    private suspend fun findMatch(manifest: HttpUrl, track: Track): String? {
-        if (track.name.isBlank() || track.artistLine.isBlank() || track.durationMs <= 0) return null
-        if (Muzo.manifest(manifest)) {
-            if (track.videoId.matches(Regex("[A-Za-z0-9_-]{11}"))) return track.videoId
-            Muzo.checkBudget(manifest, search = true)
-        }
-        val query = endpoint(manifest, "search")
-            .addQueryParameter("q", "${track.name} ${track.artistLine}").build()
-        val response = read(query)
-        val tracks = if (Muzo.manifest(manifest)) Muzo.tracks(response) else response["tracks"].arr
-        val id = bestId(tracks, track) ?: run {
-            if (Muzo.manifest(manifest)) throw SourceFailure(if (tracks.isEmpty()) "No search results" else "No confident track match")
-            val first = track.artists.firstOrNull()?.name ?: return null
-            if (manifest.host == Muzo.HOST) return null
-            if (first == track.artistLine && baseTitle(track.name) == track.name) return null
-            val simpler = endpoint(manifest, "search").addQueryParameter("q", "${baseTitle(track.name)} $first").build()
-            val retry = read(simpler)
-            bestId(retry["tracks"].arr, track) ?: return null
-        }
-        return id
     }
 
     private suspend fun search(secret: String, track: Track, tier: String, matches: MutableMap<String, String?>): DirectStream? {
@@ -488,14 +394,14 @@ internal object AudioAddon {
         return DirectStream(url.toString())
     }
 
-    private fun endpoint(manifest: HttpUrl, path: String) = manifest.newBuilder()
+    internal fun endpoint(manifest: HttpUrl, path: String) = manifest.newBuilder()
         .encodedPath(manifest.encodedPath.substringBeforeLast('/') + "/" + path)
 
     // Only local, fixed descriptions may reach the UI. Never use a URL or an exception message.
     open class SourceFailure(val summary: String) : IOException()
     private class Retryable(summary: String) : SourceFailure(summary)
 
-    private suspend fun read(url: HttpUrl): JsonElement = try {
+    internal suspend fun read(url: HttpUrl): JsonElement = try {
         request(url)
     } catch (_: Retryable) {
         if (url.host == Muzo.HOST) throw SourceFailure("Muzo unavailable")
@@ -549,7 +455,7 @@ internal object AudioAddon {
         })
     }
 
-    private fun publicHttps(value: String): HttpUrl? = value.toHttpUrlOrNull()?.takeIf {
+    internal fun publicHttps(value: String): HttpUrl? = value.toHttpUrlOrNull()?.takeIf {
         it.isHttps && it.username.isEmpty() && it.password.isEmpty() &&
             !Http.isLocalHost(it.host, resolve = false)
     }

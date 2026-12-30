@@ -101,7 +101,7 @@ import com.app.shadetube.ui.nav.Screen
 import com.app.shadetube.ui.nav.TrackMenuContext
 import com.app.shadetube.ui.theme.ShadeMono
 import com.app.shadetube.ui.theme.ShadeTheme
-import com.app.shadetube.ui.theme.ShadeTubeThemeOf
+import com.app.shadetube.ui.theme.BlankThemeOf
 
 @Composable
 fun SearchScreen(contentPadding: PaddingValues) {
@@ -214,7 +214,11 @@ fun SearchContent(
     val focus = LocalFocusManager.current
     var typing by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { focus.clearFocus(force = true) }
-    Column(Modifier.fillMaxSize().background(x.surface0).statusBarsPadding()) {
+    val searchTint = ShadeTheme.accent.accent.copy(alpha = if (state.text.isBlank()) 0f else .15f)
+    Column(Modifier.fillMaxSize().background(x.surface0)
+        .background(androidx.compose.ui.graphics.Brush.verticalGradient(
+            0f to searchTint, .23f to searchTint, .83f to Color.Transparent))
+        .statusBarsPadding()) {
         Text(
             stringResource(R.string.nav_search),
             Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 12.dp),
@@ -517,8 +521,7 @@ private fun ResultsContent(state: SearchUiState, now: NowPlayingState, a: Search
             val tabs = listOf(SearchResultTab.All, SearchResultTab.Artists, SearchResultTab.Songs,
                 SearchResultTab.Playlists, SearchResultTab.Albums, SearchResultTab.Podcasts)
             val accent = ShadeTheme.accent
-            Column(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(
-                listOf(accent.accent.copy(alpha = .15f), Color.Transparent), endY = 800f))) {
+            Column(Modifier.fillMaxSize()) {
                 val focus = LocalFocusManager.current
                 val filters = rememberLazyListState()
                 LaunchedEffect(state.tab) {
@@ -740,7 +743,7 @@ private fun PodcastTile(p: DirectoryEntry, onClick: () -> Unit) {
 @Preview(showBackground = true, widthDp = 412, heightDp = 915)
 @Composable
 private fun SearchBrowsePreview() {
-    ShadeTubeThemeOf {
+    BlankThemeOf {
         SearchContent(SearchUiState(), listOf("Kül & Neon", "gece sürüşü"), NowPlayingState(), SearchActions(), PaddingValues())
     }
 }
@@ -756,7 +759,7 @@ private fun SearchResultsPreview() {
         albums = List(4) { Album(id = "al$it", name = "Albüm $it", firstReleaseDate = "2024") },
         tracks = tracks,
     )
-    ShadeTubeThemeOf {
+    BlankThemeOf {
         SearchContent(
             SearchUiState(text = "mira", input = SearchInput.Query("mira"), results = ResultsState.Ready("mira", results, emptyList())),
             emptyList(), NowPlayingState(trackId = "t1", playing = true), SearchActions(), PaddingValues(),

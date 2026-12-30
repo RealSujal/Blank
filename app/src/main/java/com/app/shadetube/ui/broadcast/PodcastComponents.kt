@@ -67,7 +67,7 @@ import com.app.shadetube.ui.theme.ShadeMono
 import com.app.shadetube.ui.theme.ShadeRadius
 import com.app.shadetube.ui.theme.ShadeTextStyles
 import com.app.shadetube.ui.theme.ShadeTheme
-import com.app.shadetube.ui.theme.ShadeTubeThemeOf
+import com.app.shadetube.ui.theme.BlankThemeOf
 
 /** Subscription tile (3 columns): 108 cover with the new-episode count badge, title 12.5 one line. */
 @Composable
@@ -409,7 +409,7 @@ private val previewEpisode = Episode(
 @Preview(backgroundColor = 0xFF0B0C10, showBackground = true)
 @Composable
 private fun EpisodeRowPreview() {
-    ShadeTubeThemeOf {
+    BlankThemeOf {
         Column {
             EpisodeRow(EpisodeUi(previewEpisode, inProgress = true, positionMs = 1_200_000, durationMs = 3_600_000, current = true, playing = true), {}, {}, {})
             EpisodeRow(EpisodeUi(previewEpisode, played = true, durationMs = 3_600_000, download = DownloadUiState.Done), {}, {}, {}, showCover = true)

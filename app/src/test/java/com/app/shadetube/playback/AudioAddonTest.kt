@@ -87,26 +87,28 @@ class AudioAddonTest {
     @Test fun directCatalogRejectsOtherVersionsAndHonorsRenditions() {
         val song = Track(id = "spotify:track:one", name = "Demo", artists = listOf(ArtistRef(name = "Band")), durationMs = 180000)
         val raw = """{"results":[{"id":"abcd1234","title":"Demo","more_info":{"duration":"180","320kbps":"true","artistMap":{"primary_artists":[{"name":"Band"}]}}}]}"""
-        fun ids(value: String) = AudioAddon.saavnIds(parseJsonOrNull(value)!!, song)
+        fun ids(value: String) = JioSaavnProvider.saavnIds(parseJsonOrNull(value)!!, song)
         assertEquals(mapOf("abcd1234" to true), ids(raw))
         assertTrue(ids(raw.replace("Demo", "Demo Live")).isEmpty())
         val details = parseJsonOrNull("""{"data":[{"id":"abcd1234","name":"Demo","duration":180,"primaryArtists":"Band","downloadUrl":[{"quality":"320kbps","url":"https://aac.saavncdn.com/test"}]}]}""")!!
+        assertEquals(ids(raw), ids(raw.replace("Band", "Band&nbsp;")))
+        assertEquals(ids(raw), ids(raw.replace("Demo", "Demo&nbsp;")))
         val duet = song.copy(artists = song.artists + ArtistRef(name = "Guest"))
         val withGuest = raw.replace("primary_artists", """featured_artists":[{"name":"Guest"}],"primary_artists""")
-        val duetIds = AudioAddon.saavnIds(parseJsonOrNull(withGuest)!!, duet)
+        val duetIds = JioSaavnProvider.saavnIds(parseJsonOrNull(withGuest)!!, duet)
         assertEquals(ids(raw), duetIds)
-        assertTrue(AudioAddon.saavnIds(parseJsonOrNull(withGuest)!!, song).isEmpty())
+        assertTrue(JioSaavnProvider.saavnIds(parseJsonOrNull(withGuest)!!, song).isEmpty())
         val duetDetails = parseJsonOrNull(details.toString().replace("primaryArtists", """featuredArtists":"Guest","primaryArtists"""))!!
-        assertNotNull(AudioAddon.saavnMatch(duetDetails, duet, duetIds))
-        assertNotNull(AudioAddon.saavnMatch(details, song, ids(raw)))
-        assertNull(AudioAddon.saavnMatch(details, song, ids(raw.replace("true", "false"))))
-        assertNull(AudioAddon.saavnMatch(details, song, emptyMap()))
+        assertNotNull(JioSaavnProvider.saavnMatch(duetDetails, duet, duetIds))
+        assertNotNull(JioSaavnProvider.saavnMatch(details, song, ids(raw)))
+        assertNull(JioSaavnProvider.saavnMatch(details, song, ids(raw.replace("true", "false"))))
+        assertNull(JioSaavnProvider.saavnMatch(details, song, emptyMap()))
     }
 
     @Test fun saavnOnlyAcceptsMatchingCdnStreams() {
         val song = Track(id = "spotify:track:one", name = "Demo", artists = listOf(ArtistRef(name = "Band")), durationMs = 180000)
         val raw = """{"data":{"results":[{"name":"Demo","duration":180,"artists":{"primary":[{"name":"Band"}]},"downloadUrl":[{"quality":"320kbps","url":"https://aac.saavncdn.com/test"}]}]}}"""
-        fun match(value: String) = AudioAddon.saavnMatch(parseJsonOrNull(value)!!, song)
+        fun match(value: String) = JioSaavnProvider.saavnMatch(parseJsonOrNull(value)!!, song)
         assertNotNull(match(raw))
         val row = raw.substringAfter("results\":[").substringBeforeLast("]}}")
         val low = row.replace("320kbps", "160 kbps").replace("/test", "/low")

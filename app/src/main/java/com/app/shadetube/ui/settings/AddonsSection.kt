@@ -244,6 +244,7 @@ internal fun AddonsSection(vm: SettingsViewModel, contentPadding: PaddingValues)
         }
     } else SettingsScaffold("Add-ons", contentPadding) {
         item {
+            SyncControls()
             SettingsGroupHeader("Play order")
             if (message.isNotEmpty()) Text(message, Modifier.padding(horizontal = 20.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.onSurface)
             SettingsCard(padding = 0.dp) {

@@ -67,7 +67,7 @@ import com.app.shadetube.ui.nav.LocalNavigator
 import com.app.shadetube.ui.theme.ShadeMono
 import com.app.shadetube.ui.theme.ShadeRadius
 import com.app.shadetube.ui.theme.ShadeTheme
-import com.app.shadetube.ui.theme.ShadeTubeThemeOf
+import com.app.shadetube.ui.theme.BlankThemeOf
 
 /*
  * Building blocks of the profile / settings / stats / downloads / local files screens (SCREENS 18–22, COMPONENTS:
@@ -434,7 +434,7 @@ internal fun SettingsDivider(modifier: Modifier = Modifier) {
 @Preview(widthDp = 412)
 @Composable
 private fun SettingsKitPreview() {
-    ShadeTubeThemeOf {
+    BlankThemeOf {
         Column(Modifier.background(ShadeTheme.extras.surface0)) {
             SettingsGroupHeader("Oynatma")
             SettingsRow("Ses kalitesi", icon = R.drawable.ic_headphones, value = "Yüksek", onClick = {})

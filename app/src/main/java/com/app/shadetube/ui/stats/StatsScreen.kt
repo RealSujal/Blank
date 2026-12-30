@@ -54,7 +54,7 @@ import com.app.shadetube.ui.settings.SettingsRow
 import com.app.shadetube.ui.settings.SettingsScaffold
 import com.app.shadetube.ui.theme.ShadeMono
 import com.app.shadetube.ui.theme.ShadeTheme
-import com.app.shadetube.ui.theme.ShadeTubeThemeOf
+import com.app.shadetube.ui.theme.BlankThemeOf
 
 private val PERIODS = listOf(StatsPeriod.Week, StatsPeriod.Month, StatsPeriod.All)
 private const val COLLAPSED = 5
@@ -346,7 +346,7 @@ private fun Counter(value: Int, label: String) {
 @Preview(widthDp = 412)
 @Composable
 private fun TotalCardPreview() {
-    ShadeTubeThemeOf {
+    BlankThemeOf {
         Column(Modifier.padding(0.dp)) {
             TotalCard(StatsUiState(loaded = true, listenedMs = 123 * 3_600_000L + 45 * 60_000L, streams = 2345, distinctTracks = 812, distinctArtists = 230))
         }

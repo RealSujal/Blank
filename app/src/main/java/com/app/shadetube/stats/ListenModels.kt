@@ -118,7 +118,7 @@ data class Play(
     /** Unix seconds. */
     val startedAt: Long,
     val listenedMs: Long,
-    /** From listening-imported.json (Spotify's history), not heard in ShadeTube. */
+    /** From listening-imported.json (Spotify's history), not heard in Blank. */
     val imported: Boolean = false,
 )
 

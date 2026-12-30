@@ -11,9 +11,9 @@ import java.util.Locale
  * with ID3v2.3 (audio/Downloader buildId3); Android has no MP3 encoder, so downloads keep the original AAC stream and
  * get the same information as MP4 atoms instead:
  *
- *   ©nam title · ©ART artist · ©alb album · aART album artist · trkn track number · ©day year · ©too "ShadeTube"
+ *   ©nam title · ©ART artist · ©alb album · aART album artist · trkn track number · ©day year · ©too "Blank"
  *   (TSSE) · covr front cover (JPEG / PNG) · ©lyr plain lyrics (USLT) ·
- *   ----:com.apple.iTunes:REPLAYGAIN_TRACK_GAIN "%+.2f dB" (the C++ TXXX frame: ShadeTube's loudness normalisation and
+ *   ----:com.apple.iTunes:REPLAYGAIN_TRACK_GAIN "%+.2f dB" (the C++ TXXX frame: Blank's loudness normalisation and
  *   other players treat the file like the stream it came from).
  *
  * [write] rewrites the file once: everything before `moov` is copied, `moov` is rebuilt with a fresh `udta/meta`
@@ -37,7 +37,7 @@ object Mp4Tags {
         val lyrics: String = "",
         /** ReplayGain 2 track gain in dB. */
         val replayGainDb: Float? = null,
-        val encoder: String = "ShadeTube",
+        val encoder: String = "Blank",
     )
 
     /** Atom names with the © (0xA9) byte, which is not one UTF-8 byte. */

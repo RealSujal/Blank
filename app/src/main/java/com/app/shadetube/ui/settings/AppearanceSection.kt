@@ -52,7 +52,7 @@ import com.app.shadetube.ui.theme.ACCENT_MIN_CHROMA
 import com.app.shadetube.ui.theme.AccentPresets
 import com.app.shadetube.ui.theme.ShadeMono
 import com.app.shadetube.ui.theme.ShadeTheme
-import com.app.shadetube.ui.theme.ShadeTubeThemeOf
+import com.app.shadetube.ui.theme.BlankThemeOf
 import com.app.shadetube.ui.theme.clampAccent
 import com.app.shadetube.ui.theme.onAccentFor
 import com.app.shadetube.ui.theme.parseHexColor
@@ -301,7 +301,7 @@ private fun Swatch(color: Color, label: String) {
 @Preview(widthDp = 412)
 @Composable
 private fun AccentPickerPreview() {
-    ShadeTubeThemeOf {
+    BlankThemeOf {
         Column(Modifier.background(ShadeTheme.extras.surface0)) {
             AccentPicker("#F0B35A") {}
             AccentPicker("#202020") {}

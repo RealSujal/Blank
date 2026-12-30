@@ -5,7 +5,7 @@ import android.os.Environment
 import java.io.File
 
 /**
- * Where user data lives (port of core/Paths). The desktop app's %LOCALAPPDATA%\ShadeTube maps to the app's private
+ * Where user data lives (port of core/Paths). The desktop app's %LOCALAPPDATA%\Blank maps to the app's private
  * files dir; file names inside it are kept identical to the C++ app (settings.json, library.json, session.json, ...).
  *
  *  - [appData]   persistent private data (settings, library, caches that must survive: matches.json, hashes)
@@ -30,10 +30,12 @@ object Paths {
     val tempDir: File get() = ctx.cacheDir.ensure()
     val settingsFile: File get() = File(appData, "settings.json")
 
-    /** Default download root: <external app files>/Music/ShadeTube, or a private folder when no external storage. */
+    /** Default download root: <external app files>/Music/Blank, or a private folder when no external storage. */
     val defaultDownloadsDir: File
-        get() = (ctx.getExternalFilesDir(Environment.DIRECTORY_MUSIC)?.let { File(it, "ShadeTube") }
-            ?: File(appData, "Music/ShadeTube")).ensure()
+        get() = (ctx.getExternalFilesDir(Environment.DIRECTORY_MUSIC)?.let { File(it, "Blank") }
+            ?: File(appData, "Music/Blank")).let { dir ->
+                File(dir.parentFile, "ShadeTube").takeIf { it.isDirectory } ?: dir
+            }.ensure()
 
     /** The download root in effect ([Settings.downloadsDir] when set and usable). */
     val downloadsDir: File

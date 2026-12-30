@@ -72,7 +72,7 @@ import com.app.shadetube.ui.settings.SettingsScaffold
 import com.app.shadetube.ui.settings.formatBytes
 import com.app.shadetube.ui.theme.ShadeMono
 import com.app.shadetube.ui.theme.ShadeTheme
-import com.app.shadetube.ui.theme.ShadeTubeThemeOf
+import com.app.shadetube.ui.theme.BlankThemeOf
 
 /** Active rows shown at most (a synced Liked Songs list can queue thousands). */
 private const val MAX_ACTIVE_ROWS = 50
@@ -484,7 +484,7 @@ private fun ExcludedSheet(
 @Preview(widthDp = 412)
 @Composable
 private fun StorageCardPreview() {
-    ShadeTubeThemeOf {
+    BlankThemeOf {
         Box(Modifier.background(ShadeTheme.extras.surface0).padding(vertical = 12.dp)) {
             StorageCard(1_300_000_000L, 900_000_000L, 10L * 1024 * 1024 * 1024, 24_000_000_000L)
         }

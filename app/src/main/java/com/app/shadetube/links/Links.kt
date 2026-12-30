@@ -1,7 +1,7 @@
 package com.app.shadetube.links
 
 /**
- * Links pasted into ShadeTube (port of app/Links): Spotify (open.spotify.com URLs and spotify: URIs), YouTube /
+ * Links pasted into Blank (port of app/Links): Spotify (open.spotify.com URLs and spotify: URIs), YouTube /
  * YouTube Music videos and playlists, and MusicBrainz pages. [Links.parse] only recognizes the text; what opening it
  * does is [LinkOpener].
  *
@@ -13,7 +13,7 @@ package com.app.shadetube.links
  *    playlist);
  *  - musicbrainz.org/{release-group,release,artist,recording}/<mbid>[/...].
  *
- * Links of those services to things ShadeTube can't open (podcasts, users, YouTube channels, spotify.link short
+ * Links of those services to things Blank can't open (podcasts, users, YouTube channels, spotify.link short
  * links...) parse as [LinkKind.Unsupported], so the caller can say so instead of searching for a URL.
  */
 enum class LinkService { None, Spotify, YouTube, MusicBrainz }
@@ -28,14 +28,14 @@ enum class LinkKind {
     YouTubeVideo,
     /** Imported as a local playlist. */
     YouTubePlaylist,
-    /** What ShadeTube calls an album in MusicBrainz mode. */
+    /** What Blank calls an album in MusicBrainz mode. */
     MbReleaseGroup,
     /** One edition: opened as its release group. */
     MbRelease,
     MbArtist,
     /** A song: played. */
     MbRecording,
-    /** A known service, but nothing ShadeTube opens. */
+    /** A known service, but nothing Blank opens. */
     Unsupported,
 }
 

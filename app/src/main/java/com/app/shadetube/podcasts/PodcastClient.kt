@@ -53,7 +53,7 @@ class PodcastClient {
 
     /** "Blank/<version> (+https://github.com/RealSujal/Blank)"; set once at startup (media requests). */
     @Volatile
-    var userAgent: String = "ShadeTube"
+    var userAgent: String = "Blank"
 
     /** Where parsed feeds are kept (null = nowhere). Created on demand. */
     @Volatile

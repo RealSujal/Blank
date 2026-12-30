@@ -80,7 +80,7 @@ class Mp3Encoder(val sampleRate: Int, val channels: Int, val kbps: Int) : Closea
         gfp.brate = kbps
         // gfp.quality stays -1: LAME's default (3).
         id3.id3tag_init(gfp)
-        gfp.write_id3tag_automatic = false // ShadeTube writes its own ID3v2.3 tag (Id3Writer)
+        gfp.write_id3tag_automatic = false // Blank writes its own ID3v2.3 tag (Id3Writer)
         gfp.findReplayGain = false // the tag gets YouTube's loudness instead; the analysis would cost ~10 % more time
         gfp.bWriteVbrTag = true // LAME / Info frame
         val r = lame.lame_init_params(gfp)

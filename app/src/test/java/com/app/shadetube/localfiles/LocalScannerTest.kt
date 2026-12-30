@@ -40,7 +40,7 @@ class LocalScannerTest {
 
     @Before
     fun setUp() {
-        work = Files.createTempDirectory("ShadeTube-localfiles-test").toFile()
+        work = Files.createTempDirectory("Blank-localfiles-test").toFile()
         music = File(work, "Müzik klasörü")
         sub = File(music, "Alt klasör")
         covers = File(work, "covers")

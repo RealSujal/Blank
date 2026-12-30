@@ -12,7 +12,7 @@ import java.security.MessageDigest
 
 /**
  * Verification of a downloaded update (the Android counterpart of the C++ verifyExe, which checked PE x64 GUI,
- * ProductName "ShadeTube" and ProductVersion == the release version): the file's SHA-256 against GitHub's asset digest
+ * ProductName "Blank" and ProductVersion == the release version): the file's SHA-256 against GitHub's asset digest
  * and the release notes, then the APK itself — same package name, versionName == the release tag's version, and
  * signed with the installed app's certificate (so a tampered or foreign APK is refused before PackageInstaller sees it).
  */

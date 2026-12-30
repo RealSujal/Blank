@@ -22,11 +22,11 @@ import com.app.shadetube.localfiles.LocalPlatform
 import com.app.shadetube.spotify.SpotifyLoginContract
 import com.app.shadetube.ui.shell.AppRoot
 import com.app.shadetube.ui.shell.ShellRequests
-import com.app.shadetube.ui.theme.ShadeTubeTheme
+import com.app.shadetube.ui.theme.BlankTheme
 import com.app.shadetube.ui.theme.rememberArtworkAccent
 
 /**
- * The single activity. Services live in [AppGraph] (built by [ShadeTubeApp]); this hosts the Compose UI, hands files /
+ * The single activity. Services live in [AppGraph] (built by [BlankApp]); this hosts the Compose UI, hands files /
  * playlists opened from other apps to [AppGraph.openUris] and asks for the notification permission (Android 13+).
  * The content is the shell ([AppRoot]); intents asking for Now Playing (media notification) or the debug screen (debug
  * builds) go through [ShellRequests]. The accent follows the playing track's cover.
@@ -55,7 +55,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val current by AppGraph.player.current.collectAsStateWithLifecycle()
             val accent by rememberArtworkAccent(current?.album?.images?.pick(300)?.url)
-            ShadeTubeTheme(artworkAccent = accent) {
+            BlankTheme(artworkAccent = accent) {
                 AppRoot(spotifyLinks = spotifyLinks, onSpotifyLogin = { spotifyLogin.launch(Unit) })
             }
         }

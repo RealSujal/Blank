@@ -57,7 +57,7 @@ import com.app.shadetube.ui.settings.SettingsScaffold
 import com.app.shadetube.ui.settings.formatBytes
 import com.app.shadetube.ui.theme.ShadeMono
 import com.app.shadetube.ui.theme.ShadeTheme
-import com.app.shadetube.ui.theme.ShadeTubeThemeOf
+import com.app.shadetube.ui.theme.BlankThemeOf
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -268,7 +268,7 @@ internal fun WeekCard(week: WeekSummary, onClick: () -> Unit) {
 @Preview(widthDp = 412)
 @Composable
 private fun ProfilePreview() {
-    ShadeTubeThemeOf {
+    BlankThemeOf {
         Column(Modifier.background(ShadeTheme.extras.surface0)) {
             ProfileHeader(SessionState.LoggedIn, UserProfile(id = "x", name = "Deniz"), {})
             WeekCard(WeekSummary(true, 4 * 3_600_000L + 12 * 60_000L, 38, "Gece Sürüşü"), {})

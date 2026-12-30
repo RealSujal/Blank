@@ -132,8 +132,8 @@ object StoryCard {
      */
     fun saveForSharing(context: Context, bmp: Bitmap, year: Int): Uri? = runCatching {
         val dir = File(context.cacheDir, "shared").apply { mkdirs() }
-        dir.listFiles { f -> f.name.startsWith("ShadeTube-") && f.name.endsWith(".png") }?.forEach { it.delete() }
-        val file = File(dir, "ShadeTube-$year.png")
+        dir.listFiles { f -> f.name.startsWith("Blank-") && f.name.endsWith(".png") }?.forEach { it.delete() }
+        val file = File(dir, "Blank-$year.png")
         file.outputStream().use { if (!bmp.compress(Bitmap.CompressFormat.PNG, 100, it)) error("compress failed") }
         FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
     }.getOrNull()

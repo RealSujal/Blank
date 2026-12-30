@@ -72,7 +72,7 @@ sealed interface UpdateState {
 
 /** What the C++ toasted; the UI words them. */
 sealed interface UpdateEvent {
-    /** "ShadeTube X yayımlandı" (with "İndir ve kur" when [installable]). Not sent at startup for a skipped version. */
+    /** "Blank X yayımlandı" (with "İndir ve kur" when [installable]). Not sent at startup for a skipped version. */
     data class Announce(val release: Release, val installable: Boolean, val manual: Boolean) : UpdateEvent
     data class UpToDate(val current: String) : UpdateEvent
     data object NoReleases : UpdateEvent
@@ -80,7 +80,7 @@ sealed interface UpdateEvent {
     data class Failed(val error: UpdateError, val detail: String) : UpdateEvent
     data object Cancelled : UpdateEvent
     data class Skipped(val version: String) : UpdateEvent
-    /** The app runs the version an update installed ("ShadeTube X sürümüne güncellendi"). */
+    /** The app runs the version an update installed ("Blank X sürümüne güncellendi"). */
     data class Updated(val version: String) : UpdateEvent
 }
 
@@ -310,10 +310,10 @@ class Updater(
 
     // ---- install ------------------------------------------------------------------------------------------------------
 
-    /** Whether the user allowed ShadeTube to install apps (Android 8+ "install unknown apps"). */
+    /** Whether the user allowed Blank to install apps (Android 8+ "install unknown apps"). */
     fun canInstall(): Boolean = context.packageManager.canRequestPackageInstalls()
 
-    /** Opens the system setting where the user allows ShadeTube to install updates. */
+    /** Opens the system setting where the user allows Blank to install updates. */
     fun installPermissionIntent(): Intent =
         Intent(AndroidSettings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

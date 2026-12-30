@@ -76,7 +76,7 @@ class PlaylistTransferTest {
             local, playlists, spotify, FakeYouTube(),
             musicBrainz = { id -> Track(id = id, name = "MB Song") },
             albums = { id -> Album(id = id, name = "The Album", tracks = listOf(Track(id = "spotify:track:a", name = "A1"))) },
-            downloads = { id -> if (id == "spotify:track:4uLU6hMCjMI75M1A2tKUQC") "/storage/emulated/0/Music/ShadeTube/dl.m4a" else null },
+            downloads = { id -> if (id == "spotify:track:4uLU6hMCjMI75M1A2tKUQC") "/storage/emulated/0/Music/Blank/dl.m4a" else null },
             spotifyPageDelayMs = 0, spotifyLookupDelayMs = 0,
         )
 
@@ -162,7 +162,7 @@ class PlaylistTransferTest {
         )
         val rows = t.rowsFor(tracks)
         assertEquals(2, rows.size)
-        assertEquals("/storage/emulated/0/Music/ShadeTube/dl.m4a", rows[0].filePath)
+        assertEquals("/storage/emulated/0/Music/Blank/dl.m4a", rows[0].filePath)
         assertEquals("dQw4w9WgXcQ", rows[0].videoId)
         assertEquals(libEntry.path, rows[1].filePath)
         val out = ByteArrayOutputStream()

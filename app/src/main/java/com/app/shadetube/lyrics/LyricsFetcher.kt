@@ -221,7 +221,7 @@ class LyricsFetcher(
 
 /** LRCLIB (https://lrclib.net): exact lookup, then fuzzy search. Port of the C++ `lrclib()` provider. */
 object Lrclib {
-    private const val USER_AGENT = "ShadeTube/0.1 (https://github.com/shadesofdeath)"
+    private const val USER_AGENT = "Blank/0.1 (https://github.com/shadesofdeath)"
     private const val DURATION_TOLERANCE_SEC = 5
 
     private fun jstr(j: JsonElement?, key: String): String =
