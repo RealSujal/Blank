@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.em
 import com.app.blank.R
 import com.app.blank.ui.components.CrescentMark
 import com.app.blank.ui.components.LinearProgress
@@ -42,7 +43,7 @@ import com.app.blank.ui.components.ShadeTextButton
 import com.app.blank.ui.components.SkeletonBox
 import com.app.blank.ui.components.SkeletonLine
 import com.app.blank.ui.components.coverGlow
-import com.app.blank.ui.components.coverShadow
+import androidx.compose.ui.draw.shadow
 import com.app.blank.ui.home.uiLocale
 import com.app.blank.ui.theme.ShadeMono
 import com.app.blank.ui.theme.ShadeRadius
@@ -74,7 +75,7 @@ fun CollectionHero(
     val x = ShadeTheme.extras
     if (album) {
         Column(modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(236.dp).coverShadow(16.dp, RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp))) { cover() }
+            Box(Modifier.size(236.dp).shadow(18.dp, RoundedCornerShape(3.dp))) { cover() }
             Spacer(Modifier.height(18.dp))
             Text(title, style = ShadeTextStyles.heroTitle, color = x.text1, maxLines = 3,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center, overflow = TextOverflow.Ellipsis)
@@ -95,7 +96,14 @@ fun CollectionHero(
                     Text(overline.uppercase(uiLocale()), style = ShadeMono.overline, color = x.text2, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.height(6.dp))
                 }
-                Text(title, style = ShadeTextStyles.heroTitle, color = x.text1, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                androidx.compose.foundation.text.BasicText(
+                    text = title,
+                    style = ShadeTextStyles.heroTitle.copy(color = x.text1, lineHeight = 1.16.em),
+                    autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
+                        minFontSize = 15.sp, maxFontSize = 26.sp, stepSize = 1.sp
+                    ),
+                    maxLines = 3, overflow = TextOverflow.Ellipsis,
+                )
                 if (owner != null) {
                     Spacer(Modifier.height(10.dp))
                     owner()

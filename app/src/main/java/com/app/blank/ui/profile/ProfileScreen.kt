@@ -186,13 +186,14 @@ private fun downloadsValue(context: Context, c: ProfileViewModel.Counts): String
 private fun ProfileHeader(state: SessionState, profile: UserProfile, onLogin: () -> Unit) {
     val x = ShadeTheme.extras
     val loggedIn = state == SessionState.LoggedIn
-    val name = if (loggedIn) profile.name.ifEmpty { profile.username } else ""
+    val display = com.app.blank.ui.profile.displayProfile(profile)
+    val name = if (loggedIn) display.name.ifBlank { "Spotify" } else ""
     val nav = LocalNavigator.current
     Column(Modifier.fillMaxWidth().clickable(enabled = loggedIn && profile.username.isNotBlank()) {
         nav.navigate(Screen.Listener(profile.username))
     }.padding(horizontal = 20.dp, vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(140.dp).coverGlow(), contentAlignment = Alignment.Center) {
-            ProfileAvatar(if (loggedIn) profile.imageUrl else "", name, size = 96.dp)
+            ProfileAvatar(if (loggedIn) display.imageUrl else "", name, size = 96.dp)
         }
         Text(
             name.ifEmpty { stringResource(R.string.profile_guest) },

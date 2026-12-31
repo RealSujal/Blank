@@ -518,8 +518,14 @@ class SpotifyApi {
     suspend fun savePublicPlaylist(uri: String): Boolean = withContext(AppDispatchers.io) {
         if (!uri.startsWith("spotify:playlist:")) return@withContext false
         logged("savePublicPlaylist", false) {
-            pathfinder("addToLibrary", jsonOf("libraryItemUris" to listOf(uri)))
-            true
+            if (uri in rootlistPlaylists()) return@logged true
+            val item = jsonOf("uri" to uri, "attributes" to jsonOf("timestamp" to System.currentTimeMillis().toString()))
+            rootlistChanges(jsonArrayOf(jsonOf("kind" to "ADD", "add" to jsonOf("addFirst" to true, "items" to jsonArrayOf(item)))))
+            for (attempt in 0..2) {
+                if (attempt > 0) kotlinx.coroutines.delay(450L * attempt)
+                if (uri in rootlistPlaylists()) return@logged true
+            }
+            false
         }
     }
 

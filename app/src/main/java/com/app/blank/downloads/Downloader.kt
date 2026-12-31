@@ -129,12 +129,6 @@ class YoutubeTrackDownloader(
         val mp3Part = File(target.path + ".part")
 
         try {
-            // Cover (album image >= 300 px), only where it can be stored.
-            val cover = if (format != DownloadFormat.Webm) fetchCover(track) else null
-            currentCoroutineContext().ensureActive()
-            val lyr = if (lyricsQuery != null) lyrics?.lyricsForDownload(lyricsQuery) else null
-            currentCoroutineContext().ensureActive()
-
             // Transfer, resuming a partial file of the same stream (process killed mid-download).
             val transferShare = if (mp3) MP3_DOWNLOAD_SHARE else 0.97f
             var expiredRetries = 0
@@ -164,6 +158,17 @@ class YoutubeTrackDownloader(
             }
             currentCoroutineContext().ensureActive()
 
+            // Transfer first so optional metadata never consumes a signed URL's lifetime.
+            val cover = if (format != DownloadFormat.Webm) fetchCover(track) else null
+            currentCoroutineContext().ensureActive()
+            val lyr = try {
+                if (lyricsQuery != null) lyrics?.lyricsForDownload(lyricsQuery) else null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+            currentCoroutineContext().ensureActive()
             var cutSegments = 0
             var cutMs = 0L
             var tagged = false
@@ -242,7 +247,11 @@ class YoutubeTrackDownloader(
                 partInfo.delete()
             }
 
-            if (lyr != null) lyrics?.writeLyricsSidecar(target, lyr.lyrics, track)
+            if (lyr != null) try {
+                lyrics?.writeLyricsSidecar(target, lyr.lyrics, track)
+            } catch (_: IOException) {
+                Log.w(TAG, "Optional lyrics sidecar unavailable")
+            }
             progress(1f)
             return DownloadOutcome.Ok(target, target.length(), format, cutSegments, cutMs, tagged)
         } catch (e: CancellationException) {

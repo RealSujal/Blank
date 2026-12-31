@@ -172,7 +172,16 @@ fun DownloadsScreen(contentPadding: PaddingValues) {
             items(s.failed, key = { "fail:" + it.track.id }) { d ->
                 TrackRow(
                     title = d.track.name,
-                    subtitle = failureText(d.failure),
+                    subtitle = when {
+                        d.failure != DownloadFailure.Network -> failureText(d.failure)
+                        d.error.startsWith("HTTP 403") -> "Download refused by source (403)"
+                        d.error.startsWith("HTTP ") -> "Server response " + d.error.take(8).filter { it.isDigit() }
+                        d.error.contains("timeout",true) -> "Connection timed out"
+                        d.error.contains("closed early") -> "Incomplete file · Retry to resume"
+                        d.error.contains("unknown content length") -> "Missing file size"
+                        d.error.contains("resolve host",true) -> "Server address unavailable"
+                        else -> failureText(d.failure)
+                    },
                     artworkUrl = d.track.album.images.pick(132)?.url,
                     contentPadding = PaddingValues(start = 20.dp, end = 8.dp),
                     trailing = {

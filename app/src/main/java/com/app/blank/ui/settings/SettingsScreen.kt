@@ -177,10 +177,11 @@ internal fun AccountCard(
 ) {
     val x = ShadeTheme.extras
     val loggedIn = state == SessionState.LoggedIn
-    val name = if (loggedIn) profile.name.ifEmpty { profile.username } else ""
+    val display = com.app.blank.ui.profile.displayProfile(profile)
+    val name = if (loggedIn) display.name.ifBlank { "Spotify" } else ""
     SettingsCard(modifier.heightIn(min = 88.dp), padding = 16.dp, onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            ProfileAvatar(if (loggedIn) profile.imageUrl else "", name, size = 56.dp)
+            ProfileAvatar(if (loggedIn) display.imageUrl else "", name, size = 56.dp)
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 Text(
@@ -228,15 +229,11 @@ private fun AccountSection(vm: SettingsViewModel, contentPadding: PaddingValues,
         if (showSpotify) {
             item(key = "card") {
                 Spacer(Modifier.height(8.dp))
-                AccountCard(state, profile, onClick = null, onLogin = { nav.startSpotifyLogin() })
+                AccountCard(state, profile, onClick = if (state == SessionState.LoggedIn && profile.username.isNotBlank()) ({ nav.navigate(Screen.Listener(profile.username)) }) else null, onLogin = { nav.startSpotifyLogin() })
             }
             if (state == SessionState.LoggedIn) {
-                if (profile.username.isNotEmpty()) item(key = "user") {
-                    SettingsCard(padding = 0.dp) {
-                        SettingsRow(stringResource(R.string.settings_spotify_username), icon = R.drawable.ic_user, value = profile.username, valueMono = true)
-                    }
-                }
                 item(key = "logout") {
+                    Spacer(Modifier.height(12.dp))
                     SettingsCard(padding = 0.dp) {
                         SettingsRow(
                             stringResource(R.string.settings_sign_out), icon = R.drawable.ic_logout, destructive = true,
@@ -257,6 +254,7 @@ private fun AccountSection(vm: SettingsViewModel, contentPadding: PaddingValues,
             }
         }
         item(key = "lastfm") {
+            Spacer(Modifier.height(12.dp))
             LastfmCard(
                 state = scrobble,
                 busy = busy == SettingsViewModel.BUSY_LASTFM,
@@ -270,6 +268,7 @@ private fun AccountSection(vm: SettingsViewModel, contentPadding: PaddingValues,
             )
         }
         item(key = "lb") {
+            Spacer(Modifier.height(12.dp))
             Spacer(Modifier.height(16.dp))
             ListenBrainzCard(
                 state = scrobble,

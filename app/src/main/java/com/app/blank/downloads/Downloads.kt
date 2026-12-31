@@ -308,10 +308,10 @@ class DownloadManager(
                 userCancelled = true
                 activeJob?.cancel()
             }
-            // Queued (not active) -> just drop it.
             val i = find(trackId)
-            if (i >= 0 && items[i].state == DlState.Queued) {
+            if (i >= 0 && items[i].state != DlState.Done) {
                 items.removeAt(i)
+                removeFromAllCollectionsLocked(trackId)
                 touchLocked()
             }
         }
@@ -353,7 +353,24 @@ class DownloadManager(
             userCancelled = false
             publishLocked()
             val root = rootDir()
-            activeJob = scope.launch(AppDispatchers.io) { run(track, root) }
+            val worker = scope.launch(AppDispatchers.io, start = kotlinx.coroutines.CoroutineStart.LAZY) { run(track, root) }
+            activeJob = worker
+            worker.invokeOnCompletion {
+                // Cancellation before dispatch skips run() and must also release the queue.
+                val again = synchronized(lock) {
+                    if (activeJob !== worker) false else {
+                        activeId = null
+                        activeJob = null
+                        val index = find(track.id)
+                        if (index >= 0 && items[index].state == DlState.Downloading)
+                            items[index] = items[index].copy(state = DlState.Queued, progress = 0f)
+                        touchLocked()
+                        userCancelled
+                    }
+                }
+                if (again) startNext()
+            }
+            worker.start()
             started = true
         }
         if (started) onWorkAvailable?.invoke()
@@ -370,19 +387,19 @@ class DownloadManager(
         } catch (e: Exception) {
             outcome = DownloadOutcome.Failed(DownloadFailure.Other, e.message ?: e.javaClass.simpleName)
         }
+        var discarded = false
         synchronized(lock) {
             if (activeId == id) {
                 activeId = null
                 activeJob = null
             }
             val i = find(id)
-            if (i >= 0) {
+            if (userCancelled) {
+                if (outcome is DownloadOutcome.Ok) deleteDownloadFile(outcome.file, root)
+                discarded = true
+            } else if (i >= 0) {
                 val it = items[i]
                 when {
-                    cancelled && userCancelled -> {
-                        items.removeAt(i)
-                        removeFromAllCollectionsLocked(id)
-                    }
                     cancelled -> items[i] = it.copy(state = DlState.Queued, progress = 0f) // the process / scope went away
                     outcome is DownloadOutcome.Ok -> {
                         items[i] = it.copy(
@@ -403,12 +420,12 @@ class DownloadManager(
             }
             touchLocked()
         }
-        when (outcome) {
+        if (!discarded) when (outcome) {
             is DownloadOutcome.Ok -> if (outcome.cutSegments > 0) _events.tryEmit(DownloadEvent.Trimmed(track, outcome.cutSegments, outcome.cutMs))
             is DownloadOutcome.Failed -> _events.tryEmit(DownloadEvent.Failed(track, outcome.failure, outcome.detail))
             null -> Unit
         }
-        if (!cancelled || userCancelled) startNext() // pump the next queued item
+        if (!cancelled || discarded) startNext() // pump the next queued item
     }
 
     /** Worker progress (0..1) of the active download; published at >= 1 % steps. */

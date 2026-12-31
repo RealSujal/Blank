@@ -8,7 +8,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -66,7 +65,15 @@ fun Artwork(
     onFailure: (() -> Unit)? = null,
     fullCover: Boolean = false,
 ) {
-    val m = modifier.then(if (size != null) Modifier.size(size) else Modifier).clip(shape).alpha(alpha)
+    val depth = when {
+        fullCover || kind == ArtworkKind.Artist -> 0.dp
+        size == null -> 5.dp
+        size <= 64.dp -> 3.dp
+        size <= 120.dp -> 6.dp
+        else -> 10.dp
+    }
+    val m = modifier.then(if (size != null) Modifier.size(size) else Modifier)
+        .shadow(depth, shape, clip = true).alpha(alpha)
     val placeholder = painterResource(kind.placeholder)
     if (url.isNullOrEmpty() || LocalInspectionMode.current) {
         Image(placeholder, contentDescription, m, contentScale = ContentScale.Crop)

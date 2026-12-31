@@ -102,6 +102,11 @@ fun TrackMenuSheet(tracks: List<Track>, context: TrackMenuContext, onDismiss: ()
                 SheetMessages.like(res, r)?.let { nav.message(it) }
             }
         }
+        if (single != null && AppGraph.downloads.isActive(single.id)) {
+            top += MenuItem(R.drawable.ic_close, res.getString(R.string.downloads_cancel_cd)) {
+                if (AppGraph.downloads.isActive(single.id)) AppGraph.downloads.cancel(single.id)
+            }
+        }
         val downloadable = tracks.filter {
             !InternetRadio.isStation(it.id) && !isPodcastId(it.id) && !isLocalId(it.id) &&
                 !AppGraph.downloads.isDownloaded(it.id) && !AppGraph.downloads.isActive(it.id)

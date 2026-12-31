@@ -77,11 +77,28 @@ class StreamFetcher(private val client: OkHttpClient = Http.client) {
                         val status = resp.code
                         if (status == 403 || status == 404 || status == 410) throw ExpiredException(status)
                         if (status != 200 && status != 206) {
-                            if (status == 416) throw FatalException("HTTP 416")
+                            if (status == 416) {
+                                if (done == 0L) throw FatalException("HTTP 416")
+                                file.setLength(0)
+                                file.seek(0)
+                                done = 0
+                                length = 0
+                                return@executeCancellable
+                            }
                             throw IOException("HTTP $status")
                         }
                         val wholeBody = status == 200 && !useParam // server ignored the Range header
-                        if (wholeBody && done > 0) throw FatalException("server does not support range requests")
+                        if (wholeBody && done > 0) {
+                            // A full response to a resume request starts at byte zero.
+                            file.setLength(0)
+                            file.seek(0)
+                            done = 0
+                        }
+                        if (wholeBody && resp.body.contentLength() > 0) length = resp.body.contentLength()
+                        if (status == 206) {
+                            val start = resp.header("Content-Range")?.substringAfter("bytes ")?.substringBefore('-')?.toLongOrNull()
+                            if (start != null && start != done) throw FatalException("Invalid resume offset")
+                        }
                         if (length <= 0) {
                             var total = -1L
                             val range = resp.header("Content-Range").orEmpty() // "bytes 0-1023/12345"

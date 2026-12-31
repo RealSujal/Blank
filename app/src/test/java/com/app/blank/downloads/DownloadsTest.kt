@@ -163,6 +163,21 @@ class DownloadsTest {
     }
 
     @Test
+    fun cancelFailedAndQueuedRemovesCollectionReferences() {
+        val dl = FakeDownloader()
+        val m = manager(dl)
+        val col = m.createCollection("Fixture")
+        m.enqueue(track("bad"),col)
+        m.enqueue(track("waiting"),col)
+        m.cancel("waiting")
+        dl.gate("bad").complete(false)
+        waitUntil("failed") { m.item("bad")?.state == DlState.Failed }
+        m.cancel("bad")
+        assertTrue(m.items().isEmpty())
+        assertTrue(m.collection(col)!!.trackIds.isEmpty())
+    }
+
+    @Test
     fun cancelRemoveRetryAndCollections() {
         val dl = FakeDownloader()
         val net = FakeNet(connected = false)
@@ -368,6 +383,22 @@ class DownloadsTest {
             assertEquals(listOf("1500000-2499999"), requests)
         } finally {
             server.shutdown()
+        }
+    }
+
+    @Test
+    fun serverIgnoringResumeRestartsCleanly() = runBlocking {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setBody("complete"))
+        server.start()
+        val out = File.createTempFile("resume", ".part")
+        try {
+            out.writeText("abc")
+            StreamFetcher().fetch(server.url("/fixture").toString(),emptyMap(),8L,out,3L)
+            assertEquals("complete",out.readText())
+        } finally {
+            server.shutdown()
+            out.delete()
         }
     }
 
