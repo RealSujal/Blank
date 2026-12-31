@@ -18,6 +18,20 @@
   <a href="https://github.com/RealSujal/Blank/issues">Report an issue</a>
 </p>
 
+## v0.1.11 · Library and profile updates
+
+- **Your Library** has a refresh button for saved music and local scans. Local has a waveform cover and no offline download button.
+- **New playlist** immediately creates My Playlist #N. Open the confirmation or use the playlist menu to rename it. Numbering starts from the owned lists available to Blank and remembers successful creations on this device, separately for each account. Deleted playlists from before this update cannot be counted.
+- **Search → Profiles** shows people returned by Spotify and matching playlist owners. You can also open an exact Spotify username. Tap a playlist owner to view available public playlists, followers and following. Availability depends on your Spotify session. Tap your name in **You** to open your profile. Edit your name and photo through **Edit profile in Spotify**. Only your own screen shows your top artists and tracks from the last 30 days of Blank listening.
+- **Home** opens straight into Recently played. New playlist plays remember their playlist alongside album history. Older entries retain their original album context.
+- **Genres** use the Apple iTunes Search catalog (India). Opening a release sends its title and lead artist name for a metadata lookup. Artist pages use the artist name. Matching results are cached in memory. Ambiguous or unavailable genres stay hidden.
+- **+ Add to Library** saves another user’s Spotify playlist while signed in.
+- **Playback** keeps YouTube enabled as a fallback, including after restoring older settings. Automatic playback can start with Opus while Blank checks for a higher quality. The upgrade window is 15 seconds. Manual selections and provider availability still apply.
+- **Now Playing** puts Change source alongside quality controls for eligible tracks. Classic lyrics show the timed line in white and dim the surrounding lines. Media notifications use Blank’s starburst.
+- The app keeps its existing Android ID and signing key. Settings, saved sign-ins, caches and logs are excluded from new Android system backups. Keep your Blank sync recovery key separate. Installing over the previous release keeps local app data.
+
+See the [audit and verification notes](docs/AUDIT-0.1.11.md).
+
 ## v0.1.9
 
 ### Optional Blank add-on sync

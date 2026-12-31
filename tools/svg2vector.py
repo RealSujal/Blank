@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-SVG -> Android VectorDrawable converter for the ShadeTube design handoff.
+SVG -> Android VectorDrawable converter for the Blank design handoff.
 
 Handles the subset the designer's files use (and a bit more):
   * elements: svg, g, path, rect (rx/ry), circle, ellipse, line, polyline, polygon, text/tspan (glyphs -> paths

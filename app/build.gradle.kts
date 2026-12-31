@@ -13,7 +13,7 @@ android {
             enableSplit = false
         }
     }
-    namespace = "com.app.shadetube"
+    namespace = "com.app.blank"
     compileSdk {
         version = release(37)
     }
@@ -23,14 +23,14 @@ android {
         minSdk = 28
         targetSdk = 37
         // versionName must equal the GitHub release tag the APK is attached to (update/Updater verifies it).
-        versionCode = 82
-        versionName = "0.1.10"
+        versionCode = 83
+        versionName = "0.1.11"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     // Release signing: keystore.properties at the project root (never committed):
-    //   storeFile=/path/to/shadetube-release.jks  storePassword=...  keyAlias=...  keyPassword=...
+    //   storeFile=/path/to/blank-release.jks  storePassword=...  keyAlias=...  keyPassword=...
     // Without it the release APK is built unsigned. Every release must use the SAME key: the in-app updater only
     // installs an APK signed with the installed app's certificate.
     val keystoreFile = rootProject.file("keystore.properties")

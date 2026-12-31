@@ -1,4 +1,4 @@
-package com.app.shadetube.ui.stats
+package com.app.blank.ui.stats
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues

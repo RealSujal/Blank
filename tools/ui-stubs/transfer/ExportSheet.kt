@@ -1,7 +1,7 @@
-package com.app.shadetube.ui.transfer
+package com.app.blank.ui.transfer
 
 import androidx.compose.runtime.Composable
-import com.app.shadetube.ui.nav.ExportRequest
+import com.app.blank.ui.nav.ExportRequest
 
 // STUB: placeholder until implemented. Shown by the shell for Navigator.showExport.
 @Composable

@@ -142,7 +142,7 @@
         </provider>
         <!-- Home-screen widgets (Glance): 4x1 and 4x2 player. -->
         <receiver
-            android:name=".widget.PlayerWidgetSmallReceiver"
+            android:name="com.app.shadetube.widget.PlayerWidgetSmallReceiver"
             android:exported="true"
             android:label="@string/widget_small_label">
             <intent-filter>
@@ -153,7 +153,7 @@
                 android:resource="@xml/widget_player_small_info" />
         </receiver>
         <receiver
-            android:name=".widget.PlayerWidgetLargeReceiver"
+            android:name="com.app.shadetube.widget.PlayerWidgetLargeReceiver"
             android:exported="true"
             android:label="@string/widget_large_label">
             <intent-filter>

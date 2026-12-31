@@ -1,11 +1,11 @@
-# ShadeTube Android — architecture
+# Blank Android — architecture
 
-How the ported packages (see `PORTING.md`) run together. `AppGraph` (`com.app.shadetube.AppGraph`) is the composition
-root; the adapters it uses to plug one package into another live in `com.app.shadetube.app`.
+How the ported packages (see `PORTING.md`) run together. `AppGraph` (`com.app.blank.AppGraph`) is the composition
+root; the adapters it uses to plug one package into another live in `com.app.blank.app`.
 
 ## Startup order
 
-`ShadeTubeApp.onCreate` (main thread, every process start — also for a media button, Android Auto or a WorkManager
+`BlankApp.onCreate` (main thread, every process start — also for a media button, Android Auto or a WorkManager
 worker):
 
 1. `Paths.init`, crash logger, `SettingsStore.load()`.
@@ -118,7 +118,7 @@ and the match cache on IO. Most stores also save themselves (debounced) after ch
   resumes the main player.
 - **Large screens**: navigation rail ≥ 840dp, two-column Now Playing, width-capped content; no list-detail panes.
 - **UI language below Android 13** (API 28–32) goes through `core/AppLocale` (configuration override in
-  `ShadeTubeApp`/`MainActivity.attachBaseContext`, application resources updated + activity recreated on a change);
+  `BlankApp`/`MainActivity.attachBaseContext`, application resources updated + activity recreated on a change);
   33+ uses `LocaleManager`. Only the 33+ path was exercised on the emulator (API 36).
 - Emulator QA (API 36, Spotify logged in): playback (YouTube match, seek, next/prev, shuffle / smart shuffle, repeat,
   SponsorBlock), lyrics + karaoke, queue reorder/remove/undo, radio (ICY live titles), podcasts, story share

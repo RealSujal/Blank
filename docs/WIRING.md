@@ -1,10 +1,10 @@
 # Wiring notes per module (from the porting reports)
 
 What `AppGraph` must construct, implement and connect. Interfaces live in the consuming package; adapters live in
-`com.app.shadetube.app` (or inside AppGraph). Order of startup matters where noted.
+`com.app.blank.app` (or inside AppGraph). Order of startup matters where noted.
 
 ## core
-- `Paths.init`, `SettingsStore.load` (ShadeTubeApp.onCreate, before everything).
+- `Paths.init`, `SettingsStore.load` (BlankApp.onCreate, before everything).
 - DONE (integration): the strict JSON parser of lyrics / musicbrainz is `core.parseStrictJson`; `PublicOnlyInterceptor` /
   `executeCancellable` / `readCapped` of podcasts / internetradio live in `core/Net.kt`. `spotify/SpJson.kt` (typed
   accessors, not a parser) stays. All of this file is wired in `AppGraph` — see `ARCHITECTURE.md`.

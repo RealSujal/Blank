@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Türkçe kaynak metinler (values-tr / varsayılan). Anahtar düzeni: ekran_öğe. %1$s / %1$d yer tutucular. -->
 <resources>
-    <string name="app_name">ShadeTube</string>
+    <string name="app_name">Blank</string>
 
     <!-- Navigasyon -->
     <string name="nav_home">Ana sayfa</string>
@@ -15,7 +15,7 @@
     <string name="welcome_subtitle">Reklam yok, Premium gerekmez, sunucu yok.</string>
     <string name="welcome_connect_spotify">Spotify\'a bağlan</string>
     <string name="welcome_explore_without">Spotify olmadan keşfet</string>
-    <string name="welcome_spotify_note">Giriş Spotify\'ın kendi sayfasında yapılır; ShadeTube şifreni görmez.</string>
+    <string name="welcome_spotify_note">Giriş Spotify\'ın kendi sayfasında yapılır; Blank şifreni görmez.</string>
     <string name="perm_notifications_title">Bildirimlere izin ver</string>
     <string name="perm_notifications_body">Çalan şarkıyı kilit ekranında ve bildirimde göstermek için.</string>
     <string name="perm_audio_title">Müzik dosyalarına erişim</string>

@@ -1,4 +1,4 @@
-package com.app.shadetube.ui.broadcast
+package com.app.blank.ui.broadcast
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,12 +12,12 @@ import androidx.compose.ui.Modifier
 // STUB: placeholder until the screen is implemented (contract: docs/UI.md, ui/nav/Navigation.kt).
 
 @Composable
-fun BroadcastScreen(contentPadding: PaddingValues, tab: com.app.shadetube.ui.nav.BroadcastTab) {
+fun BroadcastScreen(contentPadding: PaddingValues, tab: com.app.blank.ui.nav.BroadcastTab) {
     Box(Modifier.fillMaxSize().padding(contentPadding), contentAlignment = Alignment.Center) { Text("BroadcastScreen") }
 }
 
 @Composable
-fun RadioListScreen(contentPadding: PaddingValues, kind: com.app.shadetube.ui.nav.RadioListKind, value: String, title: String) {
+fun RadioListScreen(contentPadding: PaddingValues, kind: com.app.blank.ui.nav.RadioListKind, value: String, title: String) {
     Box(Modifier.fillMaxSize().padding(contentPadding), contentAlignment = Alignment.Center) { Text("RadioListScreen") }
 }
 

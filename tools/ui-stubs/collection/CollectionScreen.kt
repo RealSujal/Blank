@@ -1,4 +1,4 @@
-package com.app.shadetube.ui.collection
+package com.app.blank.ui.collection
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,7 +12,7 @@ import androidx.compose.ui.Modifier
 // STUB: placeholder until the screen is implemented (contract: docs/UI.md, ui/nav/Navigation.kt).
 
 @Composable
-fun CollectionScreen(contentPadding: PaddingValues, kind: com.app.shadetube.library.CollectionKind, id: String, autoplay: Boolean) {
+fun CollectionScreen(contentPadding: PaddingValues, kind: com.app.blank.library.CollectionKind, id: String, autoplay: Boolean) {
     Box(Modifier.fillMaxSize().padding(contentPadding), contentAlignment = Alignment.Center) { Text("CollectionScreen") }
 }
 

@@ -1,4 +1,4 @@
-package com.app.shadetube.ui.search
+package com.app.blank.ui.search
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues

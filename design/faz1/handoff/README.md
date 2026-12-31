@@ -1,4 +1,4 @@
-# ShadeTube — Tasarım Handoff
+# Blank — Tasarım Handoff
 
 Kotlin + Jetpack Compose için tasarım paketi. Bu klasördeki her şey koda doğrudan çevrilebilir.
 

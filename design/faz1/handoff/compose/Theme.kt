@@ -1,4 +1,4 @@
-package app.shadetube.ui.theme
+package app.blank.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,7 +18,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Spring
-import app.shadetube.R
+import app.blank.R
 
 // ---------- Nötr paletler (tokens.json → color.dark / color.light) ----------
 object ShadeDark {
@@ -172,7 +172,7 @@ object ShadeMotion {
 
 // ---------- Tema ----------
 @Composable
-fun ShadeTubeTheme(
+fun BlankTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     accentMode: AccentMode = AccentMode.FromArtwork,
     artworkAccent: Color? = null,      // Palette'ten gelen ham renk
