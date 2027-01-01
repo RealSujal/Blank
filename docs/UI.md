@@ -1,6 +1,6 @@
-# ShadeTube UI — rules for screen authors
+# Blank UI — rules for screen authors
 
-The UI is Jetpack Compose (Material 3 behaviours, ShadeTube look). Several people/agents build screens in parallel, so
+The UI is Jetpack Compose (Material 3 behaviours, Blank look). Several people/agents build screens in parallel, so
 these rules keep them from colliding.
 
 ## Sources of truth

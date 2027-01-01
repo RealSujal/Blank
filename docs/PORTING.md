@@ -1,4 +1,4 @@
-# ShadeTube Android — porting guide
+# Blank Android — porting guide
 
 The Android app is a Kotlin port of the Windows app in `C:\Users\shades\Desktop\ShadeTube` (C++20, ~67k lines).
 Its `docs/DEVELOPMENT.md` describes the architecture; this file says how each part maps to Android and which
@@ -27,7 +27,7 @@ backend port: backend packages contain no Compose code.
 | `I18n tr(L"...")` | UI layer (`strings.xml`); backend returns typed results / error enums, not user-facing text |
 | background housekeeping tick | coroutines in `appScope`; WorkManager for work that must survive the process (sync, podcast refresh) |
 
-## Package map (`com.app.shadetube.*`)
+## Package map (`com.app.blank.*`)
 
 | Package | Ported from |
 |---|---|
@@ -74,7 +74,7 @@ type) in its own package and `AppGraph` wires the implementation in (e.g. `lyric
   their module; the only Activity the backend owns is the Spotify login WebView.
 - Manifest entries, permissions and new dependencies are added centrally (AndroidManifest.xml, build files): list
   them in your report instead of editing those files.
-- Unit tests (JUnit4, `app/src/test/java/com/app/shadetube/<package>/`) for pure logic: parsers, matching, planning
+- Unit tests (JUnit4, `app/src/test/java/com/app/blank/<package>/`) for pure logic: parsers, matching, planning
   rules, TOTP, link parsing… — port the C++ `tests/<module>` cases where they exist. No network in unit tests.
 
 ## Building a package on its own
@@ -86,5 +86,5 @@ the project and compiles that:
 ```bash
 tools/isolated-build.sh spotify spotify                       # compile core + catalog + spotify
 tools/isolated-build.sh playback playback youtube spotify     # a package plus the ones it uses
-tools/isolated-build.sh lyrics lyrics -- :app:testDebugUnitTest --tests 'com.app.shadetube.lyrics.*'
+tools/isolated-build.sh lyrics lyrics -- :app:testDebugUnitTest --tests 'com.app.blank.lyrics.*'
 ```

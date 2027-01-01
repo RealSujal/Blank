@@ -1,4 +1,4 @@
-package com.app.shadetube.ui.settings
+package com.app.blank.ui.settings
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,7 +12,7 @@ import androidx.compose.ui.Modifier
 // STUB: placeholder until the screen is implemented (contract: docs/UI.md, ui/nav/Navigation.kt).
 
 @Composable
-fun SettingsScreen(contentPadding: PaddingValues, section: com.app.shadetube.ui.nav.SettingsSection) {
+fun SettingsScreen(contentPadding: PaddingValues, section: com.app.blank.ui.nav.SettingsSection) {
     Box(Modifier.fillMaxSize().padding(contentPadding), contentAlignment = Alignment.Center) { Text("SettingsScreen") }
 }
 

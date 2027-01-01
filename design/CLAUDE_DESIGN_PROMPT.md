@@ -1,14 +1,14 @@
-ShadeTube adında bir Android müzik uygulaması için sıfırdan, özgün bir arayüz ve eksiksiz bir geliştirici handoff paketi tasarlamanı istiyorum. Uygulama Kotlin + Jetpack Compose ile yazılacak; tasarımın doğrudan koda çevrilebilir olması şart.
+Blank adında bir Android müzik uygulaması için sıfırdan, özgün bir arayüz ve eksiksiz bir geliştirici handoff paketi tasarlamanı istiyorum. Uygulama Kotlin + Jetpack Compose ile yazılacak; tasarımın doğrudan koda çevrilebilir olması şart.
 
 ## Uygulama ne yapıyor
-ShadeTube, kullanıcının Spotify hesabındaki kitaplığı (çalma listeleri, beğenilen şarkılar, kaydedilen albümler, takip edilen sanatçılar, kişisel ana sayfa akışı) gösteren, ama her şarkıyı YouTube'daki eşleşen kayıttan çalan bir müzik çalar. Reklam yok, Premium gerekmiyor. Spotify bağlamadan da açık müzik kataloğuyla (MusicBrainz) kullanılabiliyor. Ayrıca internet radyosu, podcast, yerel müzik dosyaları, MP3 indirme, senkronize şarkı sözleri ve dinleme istatistikleri var. Hiçbir sunucusu yok, veri toplamıyor; kullanıcı kitlesi müziği ciddiye alan, reklamdan bıkmış, "hafif ve hızlı" uygulama seven insanlar.
+Blank, kullanıcının Spotify hesabındaki kitaplığı (çalma listeleri, beğenilen şarkılar, kaydedilen albümler, takip edilen sanatçılar, kişisel ana sayfa akışı) gösteren, ama her şarkıyı YouTube'daki eşleşen kayıttan çalan bir müzik çalar. Reklam yok, Premium gerekmiyor. Spotify bağlamadan da açık müzik kataloğuyla (MusicBrainz) kullanılabiliyor. Ayrıca internet radyosu, podcast, yerel müzik dosyaları, MP3 indirme, senkronize şarkı sözleri ve dinleme istatistikleri var. Hiçbir sunucusu yok, veri toplamıyor; kullanıcı kitlesi müziği ciddiye alan, reklamdan bıkmış, "hafif ve hızlı" uygulama seven insanlar.
 
 ## Görsel kimlik — sen oluştur
 - Spotify, YouTube Music veya jenerik Material 3 kopyası OLMASIN. Kendine ait, akılda kalan, karakterli bir kimlik istiyorum. Logoyu, uygulama ikonunu, renk paletini, tipografiyi, ikon setini, şekil dilini ve hareket dilini sen belirle.
 - Koyu tema öncelikli; açık tema da tam karşılığıyla olacak. Sistem teması seçeneği.
 - Vurgu rengi 3 modda çalışmalı: çalan şarkının albüm kapağından otomatik çıkarılan renk (varsayılan), kullanıcının seçtiği sabit renk, Material You (duvar kağıdı rengi). Bu yüzden tasarımı tek bir renge bağımlı kurma; ekranları en az iki farklı vurgu rengiyle göster ve kapaktan renk çıkarma kuralını (doygunluk/açıklık sınırları, vurgunun üstündeki yazının kontrast kuralı, türetilmiş tonlar) tanımla.
 - Tipografi: Google Fonts'ta bulunan, OFL lisanslı fontlar seç (Android'de res/font ile kullanılacak). Süreler, sayaçlar, bitrate gibi teknik bilgiler için tabular rakamlı ikincil bir font kullanabilirsin.
-- Material 3 davranışlarını kullan (bottom sheet, snackbar, navigation bar, predictive back, edge-to-edge, pull-to-refresh) ama görünüş tamamen ShadeTube'a ait olsun.
+- Material 3 davranışlarını kullan (bottom sheet, snackbar, navigation bar, predictive back, edge-to-edge, pull-to-refresh) ama görünüş tamamen Blank'a ait olsun.
 - Arayüz dili Türkçe. Uygulama 11 dili destekliyor (TR, EN, DE, ES, FR, PT-BR, RU, UK, ID, JA, KO); kritik bileşenlerin uzun Almanca/Rusça metinle taşmadığını da göster.
 
 ## Navigasyon

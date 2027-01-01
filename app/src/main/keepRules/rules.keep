@@ -10,7 +10,7 @@
 #-keepclassmembers class fqcn.of.javascript.interface.for.webview {
 #   public *;
 #}
-# ---- ShadeTube ----
+# ---- Blank ----
 # WorkManager (and any Room database): the generated *_Impl class is created reflectively through its no-arg
 # constructor.
 -keep class * extends androidx.room.RoomDatabase { <init>(); }

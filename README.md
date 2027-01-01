@@ -18,6 +18,36 @@
   <a href="https://github.com/RealSujal/Blank/issues">Report an issue</a>
 </p>
 
+## v0.1.11 · Library and profile updates
+
+- **Your Library** has a refresh button for saved music and local scans. Local has a waveform cover and no offline download button.
+- **New playlist** immediately creates My Playlist #N. Open the confirmation or use the playlist menu to rename it. Numbering starts from the owned lists available to Blank and remembers successful creations on this device, separately for each account. Deleted playlists from before this update cannot be counted.
+- **Search → Profiles** shows people returned by Spotify and matching playlist owners. You can also open an exact Spotify username. Tap a playlist owner to view available public playlists, followers and following. Availability depends on your Spotify session. Tap your name in **You** to open your profile. The Account card opens the same profile. Tap the pencil to change your name and photo inside Blank on this device. Choose **Use Spotify details** to reset them. Spotify account changes must be made in Spotify. Only your own screen shows your top artists and tracks from the last 30 days of Blank listening.
+- **Home** opens straight into Recently played. New playlist plays remember their playlist alongside album history. Older entries retain their original album context.
+- **Artist releases** load in pages of 50, newest first within each category. If Spotify interrupts a request, Blank keeps the pages received and the popular releases preview. Album headers show type, genre and year. The date, song count and running time follow the last track.
+- **Genres** use the Apple iTunes Search catalog (India). Opening a release sends its title and lead artist name for a metadata lookup. Artist pages use the artist name. Matching results are cached in memory. Ambiguous or unavailable genres stay hidden.
+- **+ Add to Library** checks your Spotify library before and after saving a public playlist. Album artwork uses the straight-on cover and soft shadow from Now Playing. Playlists keep the cover beside the title. Long titles scale down from 26 to 15 sp before truncating at three lines. Cover shadows scale with the artwork size.
+- **Downloads** starts the audio transfer before optional artwork and lyrics. Cancel an active transfer from the track menu or dismiss queued and failed entries with ×. A 403 means the source refused the download. Resuming a partial transfer restarts at byte zero if the server returns the entire file.
+- **Playback** keeps YouTube enabled as a fallback, including after restoring older settings. Automatic playback can start with Opus while Blank checks for a higher quality. The upgrade window is 15 seconds. Manual selections and provider availability still apply.
+- **Now Playing** puts Change source alongside quality controls for eligible tracks. Classic lyrics show the timed line in white and dim the surrounding lines. Media notifications use Blank’s starburst.
+- The app keeps its existing Android ID and signing key. Settings, saved sign-ins, caches and logs are excluded from new Android system backups. Keep your Blank sync recovery key separate. Installing over the previous release keeps local app data.
+
+See the [audit and verification notes](docs/AUDIT-0.1.11.md).
+
+## v0.1.9
+
+### Optional Blank add-on sync
+Open **Settings → Add-ons → Blank add-on sync → Create Blank account**. Save the generated private sign-in key in a password manager before enabling sync. This key is the entire login. Anyone who has it can restore your add-ons and there is no password reset.
+
+Blank encrypts add-on links, labels, tiers, order and switches on-device before sending them to a Cloudflare Worker and D1 database. Spotify credentials, music and listening history are excluded. The service receives a derived access token and encrypted backup. Cloudflare processes your IP for rate limiting. Backup size is limited to 32 KiB after encoding.
+
+Changes upload automatically while Blank runs. After reinstalling, enter the key and choose **Sign in and restore** to replace the device’s add-on list. Each installation maintains its own local copy. Changes from another device require a fresh restore. If uploads conflict, save your key before disconnecting and restoring the latest copy. Disconnect keeps the cloud copy. Delete backup removes the remote record while leaving local add-ons intact.
+
+
+Search results share a continuous accent gradient with the search field and status bar. Expanded artwork uses a slightly taller edge-to-edge cover that blends into a background sampled from the lower edge of the cover. Expanded stats appear directly on that color without a black strip. The Local device playlist only shows your files. Existing download directories remain readable after the Blank rename.
+
+JioSaavn metadata matching and manifest catalog searches have separate implementations. JioSaavn normalizes encoded punctuation and spacing and accepts a text artist credit when structured credits are absent. Song Info can distinguish empty searches, recording mismatches, missing renditions and cached misses. The external details service is unchanged.
+
 ## Start listening
 
 1. On Android 9 or newer, download the Android APK from [Blank releases](https://github.com/RealSujal/Blank/releases).
@@ -33,6 +63,7 @@ Blank uses Spotify for catalog and library features. Audio from other providers 
 | Library | Browse category tiles and charts, scroll for more search results, and open scanned songs from the Local playlist. Edit playlists, change covers and save songs to multiple lists. |
 | Now Playing | Follow synced lyrics, open the queue and inspect the playing source, codec and sample rate in **Song Info**. |
 | Transitions | Choose **Settings → Playback → Crossfade**. Set 1–12 seconds for overlap or Off for gapless playback. Consecutive tracks from the same album stay gapless. Mixing requires normal speed and a prepared next track. |
+| Queue | Swipe right to add a song below Now Playing. Additional picks play in the order you added them, before the rest of the album or playlist. Swiping a recommendation in Up next moves it out of Autoplay. |
 | Autoplay | With Spotify connected and repeat off, turn on **Autoplay similar songs** under Playback. Blank asks for related tracks near the end of the queue and skips blocked songs and previously queued IDs. |
 | Offline | Play local files and manage downloads where available. |
 | Appearance | Choose light, dark or system mode. Artwork accents adapt to the background. Reduced motion is available. |
@@ -56,7 +87,7 @@ JioSaavn and YouTube are available on a fresh install. Open **Settings → Add-o
 | Source | When it's used |
 | --- | --- |
 | Muzo | Connect in your browser and check daily credit usage in Add-ons. Blank requests lossless playback for the current song and avoids speculative Muzo searches. |
-| JioSaavn | For eligible Spotify songs on High or Lossless, Blank searches JioSaavn directly using title and artist. It checks the recording, duration and 320 kbps availability, then sends up to three matching IDs to [saavn.sumit.co](https://github.com/sumitkolhe/jiosaavn-api) in one request for playback links. Audio comes from the Saavn CDN. If 320 kbps is unavailable, Blank can use 160 kbps. |
+| JioSaavn | For eligible Spotify songs on High or Lossless, Blank searches JioSaavn directly using title and artist. It checks the recording, duration and 320 kbps availability, then sends up to three matching IDs to [saavn.sumit.co](https://github.com/sumitkolhe/jiosaavn-api) in one request for playback links. Audio comes from the Saavn CDN. The 320 kbps flag describes catalog availability. Blank can also use 160 kbps. The details service can rate-limit requests or return no usable match, in which case Blank can fall back to YouTube if enabled. Check the source in **Song Info** and enable **Settings → Miscellaneous → Stats for nerds** to see the codec and bitrate when available. |
 | YouTube | Last fallback when an earlier source fails or has no confident match. Normal quality selects YouTube directly. |
 
 **Settings → Add-ons** also accepts personal HTTPS manifest links. Drag sources to change their priority. Treat your link like a password and only use providers you trust. They receive search terms and can see your connection. Blank reads data from manifests and does not run provider code.
@@ -91,3 +122,12 @@ With automatic checks enabled, Blank checks for releases when you open the app. 
 - [Spotishit](https://github.com/obeliskbots/spotishit) informed the separation of source choices and playback policy.
 
 Blank is independent of the music services named here. Use only content and sources you have permission to access. When reporting issues, redact private links, tokens, cookies and personal information.
+
+## v0.1.10 · Lyrics and story cards
+
+Open Lyrics from Now Playing. Tap a timed line to seek. Scroll toward later lines to fade the player down and scroll back to bring it up. The player includes the same seek bar, playback controls, device picker and queue shortcut as Now Playing. Use the header menu for timing adjustments. Under **Settings → Miscellaneous → Lyrics sources**, manage LRCLIB, BetterLyrics and Spotify. Optionally enable [Lastwave Lyrics](https://clashgram.org/) as a fallback when the other sources have no synced lyrics. This sends the track title, artist and duration to Lastwave. The Classic reader and Now Playing preview use the same result and offset.
+
+For Spotify tracks, use Share lyrics in the header menu or the share icon in reading view to select up to four lines within 220 characters, then preview, save or share the image. For artwork alone, choose **Share → Instagram Stories** in the player menu. Blank passes the track URL with the image and copies it for Stories. Paste the copied URL into Instagram’s Link sticker to make it tappable.
+
+The Classic reader draws timed lines directly. Story cards use [Inter](app/src/main/assets/Inter-OFL.txt).
+Lyrics use the same 28 sp bold text and equal side margins in reading and selection views. Highlighting changes the color without enlarging or rewrapping the active line.

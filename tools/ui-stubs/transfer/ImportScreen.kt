@@ -1,4 +1,4 @@
-package com.app.shadetube.ui.transfer
+package com.app.blank.ui.transfer
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues

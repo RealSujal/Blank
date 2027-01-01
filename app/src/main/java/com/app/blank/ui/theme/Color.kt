@@ -1,0 +1,89 @@
+package com.app.blank.ui.theme
+
+import androidx.compose.ui.graphics.Color
+
+/** Desktop dark tokens with brighter tertiary labels at phone sizes. */
+object ShadeDark {
+    val surface0 = Color(0xFF0E0D0C)
+    val surface1 = Color(0xFF181512)
+    val surface2 = Color(0xFF201D1A)
+    val surface3 = Color(0xFF2D2925)
+    val outline = Color(0xFF453F38)
+    val outlineVariant = Color(0xFF2F2B26)
+    val text1 = Color(0xFFF4EDE2)
+    val text2 = Color(0xFFB4ACA1)
+    val text3 = Color(0xFF968E83)
+    val scrim = Color(0xB3000000)
+    val error = Color(0xFFFF6B6B)
+    val onError = Color(0xFF1A0B0B)
+    val warning = Color(0xFFF0B35A)
+    val success = Color(0xFF6FCF97)
+    val accentFallback = Color(0xFFDBD9D5)
+}
+
+/** Desktop light tokens with stronger small-text contrast. */
+object ShadeLight {
+    val surface0 = Color(0xFFFAFAFB)
+    val surface1 = Color(0xFFFFFFFF)
+    val surface2 = Color(0xFFF1F1F4)
+    val surface3 = Color(0xFFE5E5EA)
+    val outline = Color(0xFFABABB4)
+    val outlineVariant = Color(0xFFD8D8DF)
+    val text1 = Color(0xFF14110E)
+    val text2 = Color(0xFF40404A)
+    val text3 = Color(0xFF565662)
+    val scrim = Color(0x66000000)
+    val error = Color(0xFFB3261E)
+    val onError = Color(0xFFFFFFFF)
+    val warning = Color(0xFF8A5A00)
+    val success = Color(0xFF2E7D4F)
+    val accentFallback = Color(0xFFB81016)
+}
+
+/** Text on an accent fill: ink when the accent is light (OKLCH L > 0.60), else white (tokens: onAccentDark / Light). */
+val OnAccentInk = Color(0xFF0F0D0B)
+val OnAccentWhite = Color(0xFFFFFFFF)
+
+/** Brand amber of the crescent mark (logo, launcher icon, splash) and the default Fixed accent preset. */
+val BrandAmber = Color(0xFFF0B35A)
+
+/** The 12 Fixed-accent presets of Settings › Appearance (tokens.json → color.accentPresets), in display order. */
+object AccentPresets {
+    val kehribar = Color(0xFFF0B35A)
+    val turkuaz = Color(0xFF5FD4C4)
+    val gul = Color(0xFFF08CA8)
+    val lavanta = Color(0xFF9B8CE6)
+    val gokyuzu = Color(0xFF5B8DEF)
+    val nane = Color(0xFF58B37A)
+    val mandalina = Color(0xFFE07A3A)
+    val mercan = Color(0xFFFF7F6E)
+    val limon = Color(0xFFE3D15A)
+    val buz = Color(0xFF9FD8F0)
+    val kum = Color(0xFFD8C3A5)
+    val gri = Color(0xFFB8BCC8)
+
+    /** (key, color); the key is the stable id used in tokens.json. */
+    val all: List<Pair<String, Color>> = listOf(
+        "kehribar" to kehribar, "turkuaz" to turkuaz, "gul" to gul, "lavanta" to lavanta,
+        "gokyuzu" to gokyuzu, "nane" to nane, "mandalina" to mandalina, "mercan" to mercan,
+        "limon" to limon, "buz" to buz, "kum" to kum, "gri" to gri,
+    )
+}
+
+/** Parses "#RRGGBB" / "#AARRGGBB" / "RRGGBB" (Settings.fixedAccent); null when malformed. */
+fun parseHexColor(hex: String?): Color? {
+    val h = hex?.trim()?.removePrefix("#") ?: return null
+    val v = h.toLongOrNull(16) ?: return null
+    return when (h.length) {
+        6 -> Color(0xFF000000 or v)
+        8 -> Color(v)
+        else -> null
+    }
+}
+
+/** "#RRGGBB" (upper case) — the format Settings.fixedAccent stores. */
+fun Color.toHex(): String {
+    val argb = (alpha * 255 + .5f).toInt() shl 24 or ((red * 255 + .5f).toInt() shl 16) or
+        ((green * 255 + .5f).toInt() shl 8) or (blue * 255 + .5f).toInt()
+    return "#%06X".format(argb and 0xFFFFFF)
+}

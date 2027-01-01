@@ -4,14 +4,14 @@
 #
 #   tools/isolated-build.sh <name> <pkg> [<pkg> ...] [-- <gradle args>]
 #
-# <pkg> is a package path under com/app/shadetube (e.g. spotify, ui/home). core/, catalog/ and the root-level files
-# (ShadeTubeApp.kt, AppGraph.kt, MainActivity.kt) are always included. Aliases:
+# <pkg> is a package path under com/app/blank (e.g. spotify, ui/home). core/, catalog/ and the root-level files
+# (BlankApp.kt, AppGraph.kt, MainActivity.kt) are always included. Aliases:
 #   backend  = every backend package + app/ (the AppGraph adapters)
 #   uibase   = ui/theme ui/components ui/nav ui/debug ui/gallery
 # UI screen packages (ui/home, ui/stats, ...) that are not listed are replaced by their stubs from tools/ui-stubs, so a
 # screen can be compiled while the others are still being written.
 # Default gradle args: :app:compileDebugKotlin. Example with tests:
-#   tools/isolated-build.sh spotify spotify -- :app:testDebugUnitTest --tests 'com.app.shadetube.spotify.*'
+#   tools/isolated-build.sh spotify spotify -- :app:testDebugUnitTest --tests 'com.app.blank.spotify.*'
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 NAME="$1"; shift
@@ -29,7 +29,7 @@ done
 [[ $# -gt 0 ]] && shift
 ARGS=("$@"); [[ ${#ARGS[@]} -eq 0 ]] && ARGS=(":app:compileDebugKotlin")
 
-DEST="${ISOLATED_BUILD_DIR:-$ROOT/../.shadetube-builds}/$NAME"
+DEST="${ISOLATED_BUILD_DIR:-$ROOT/../.blank-builds}/$NAME"
 mkdir -p "$DEST"
 # Project skeleton (everything except sources and build outputs).
 for f in build.gradle.kts settings.gradle.kts gradle.properties local.properties gradlew gradlew.bat; do cp "$ROOT/$f" "$DEST/"; done
@@ -37,18 +37,18 @@ rm -rf "$DEST/gradle" && cp -r "$ROOT/gradle" "$DEST/gradle"
 mkdir -p "$DEST/app"
 cp "$ROOT/app/build.gradle.kts" "$DEST/app/"
 rm -rf "$DEST/app/src"
-mkdir -p "$DEST/app/src/main/java/com/app/shadetube" "$DEST/app/src/test/java/com/app/shadetube"
+mkdir -p "$DEST/app/src/main/java/com/app/blank" "$DEST/app/src/test/java/com/app/blank"
 cp -r "$ROOT/app/src/main/res" "$ROOT/app/src/main/AndroidManifest.xml" "$DEST/app/src/main/"
 [[ -d "$ROOT/app/src/main/keepRules" ]] && cp -r "$ROOT/app/src/main/keepRules" "$DEST/app/src/main/"
 [[ -d "$ROOT/app/src/main/assets" ]] && cp -r "$ROOT/app/src/main/assets" "$DEST/app/src/main/"
-SRC="$ROOT/app/src/main/java/com/app/shadetube"
-OUT="$DEST/app/src/main/java/com/app/shadetube"
+SRC="$ROOT/app/src/main/java/com/app/blank"
+OUT="$DEST/app/src/main/java/com/app/blank"
 find "$SRC" -maxdepth 1 -type f -name '*.kt' -exec cp {} "$OUT/" \;
 for p in core catalog "${PKGS[@]}"; do
   if [[ -d "$SRC/$p" ]]; then mkdir -p "$OUT/$p"; cp -r "$SRC/$p/." "$OUT/$p/"; fi
-  if [[ -d "$ROOT/app/src/test/java/com/app/shadetube/$p" ]]; then
-    mkdir -p "$DEST/app/src/test/java/com/app/shadetube/$p"
-    cp -r "$ROOT/app/src/test/java/com/app/shadetube/$p/." "$DEST/app/src/test/java/com/app/shadetube/$p/"
+  if [[ -d "$ROOT/app/src/test/java/com/app/blank/$p" ]]; then
+    mkdir -p "$DEST/app/src/test/java/com/app/blank/$p"
+    cp -r "$ROOT/app/src/test/java/com/app/blank/$p/." "$DEST/app/src/test/java/com/app/blank/$p/"
   fi
 done
 # Stubs for the UI screen packages that were not listed (and are not covered by a listed parent such as "ui").

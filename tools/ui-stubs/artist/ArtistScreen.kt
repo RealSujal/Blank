@@ -1,4 +1,4 @@
-package com.app.shadetube.ui.artist
+package com.app.blank.ui.artist
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
