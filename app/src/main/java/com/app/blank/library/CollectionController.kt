@@ -67,7 +67,7 @@ data class CollectionLabels(
 /** The small mono label above the title. */
 sealed interface HeaderLabel {
     /** "ALBÜM · <SECONDARY TYPES> · 1997 · <LABEL>". */
-    data class Album(val type: AlbumType, val secondaryTypes: List<String>, val year: String, val label: String) : HeaderLabel
+    data class Album(val type: AlbumType, val secondaryTypes: List<String>, val year: String, val label: String, val date: String = "") : HeaderLabel
 
     /** "ÇALMA LİSTESİ · SPOTIFY". */
     data object SpotifyPlaylist : HeaderLabel
@@ -307,7 +307,7 @@ class CollectionController(
             }
             album = r.getOrThrow()
             val header = CollectionHeader(
-                label = HeaderLabel.Album(AlbumType.of(album), album.secondaryTypes, album.year, album.label),
+                label = HeaderLabel.Album(AlbumType.of(album), album.secondaryTypes, album.year, album.label, album.firstReleaseDate),
                 title = album.name,
                 owner = OwnerText.Text(album.artists.joinToString(", ") { it.name }),
                 ownerArtistId = album.artists.firstOrNull()?.id.orEmpty(),

@@ -423,7 +423,26 @@ class SpotifyApi {
 
     /** Artist overview: top tracks, popular releases, related artists, monthly listeners. */
     suspend fun artistPage(uri: String): ArtistPage = withContext(AppDispatchers.io) {
-        SpotifyParse.parseArtistPage(pathfinder("queryArtistOverview", jsonOf("uri" to uri, "locale" to "", "preReleaseV2" to false)))
+        val overview = SpotifyParse.parseArtistPage(pathfinder("queryArtistOverview", jsonOf("uri" to uri, "locale" to "", "preReleaseV2" to false)))
+        val releases = linkedMapOf<String, com.app.blank.catalog.Album>()
+        var offset = 0
+        while (true) {
+            val page = try {
+                SpotifyParse.discography(pathfinder("queryArtistDiscographyAll",
+                    jsonOf("uri" to uri, "offset" to offset, "limit" to 50, "order" to "DATE_DESC")))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                break // Keep successful pages and the preview.
+            }
+            val before = releases.size
+            page.releases.forEach { releases[it.id] = it }
+            if (page.rows == 0 || (before == releases.size && page.releases.isNotEmpty())) break
+            offset += page.rows
+            if (if (page.total > 0) offset >= page.total else page.rows < 50) break
+        }
+        overview.copy(albums = (releases.values + overview.albums).distinctBy { it.id }
+            .sortedByDescending { it.firstReleaseDate })
     }
 
     suspend fun search(query: String, limit: Int = 12, offset: Int = 0): SearchResults = withContext(AppDispatchers.io) {

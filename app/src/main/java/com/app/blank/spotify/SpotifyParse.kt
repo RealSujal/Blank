@@ -433,6 +433,17 @@ object SpotifyParse {
         return SearchResults(artists = artists, albums = albums, tracks = tracks, playlists = playlists, profiles = profiles)
     }
 
+    internal data class DiscographyPage(val releases: List<com.app.blank.catalog.Album>, val rows: Int, val total: Int)
+
+    internal fun discography(data: JsonElement?): DiscographyPage {
+        val all = at(at(at(data, "artistUnion"), "discography"), "all")
+        val rows = arr(at(all, "items"))
+        val albums = rows.flatMap { row ->
+            arr(at(at(row, "releases"), "items")).toList().ifEmpty { listOf(row) }
+        }.filter { str(it, "uri").startsWith("spotify:album:") }.map { albumFrom(it, false) }
+        return DiscographyPage(albums, rows.size, integer(all, "totalCount"))
+    }
+
     /** queryArtistOverview `data` -> top tracks, popular releases (albums) and related artists. */
     fun parseArtistPage(data: JsonElement?): ArtistPage {
         val a = at(data, "artistUnion")

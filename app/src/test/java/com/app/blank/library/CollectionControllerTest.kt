@@ -185,7 +185,7 @@ class CollectionControllerTest {
         val c = CollectionController(CollectionKind.Album, "$id#play", d, scope)
         c.start()
         val s = c.state.value
-        assertEquals(HeaderLabel.Album(AlbumType.Single, listOf("Live"), "1997", "Lbl"), s.header!!.label)
+        assertEquals(HeaderLabel.Album(AlbumType.Single, listOf("Live"), "1997", "Lbl", "1997-01-01"), s.header!!.label)
         assertEquals(OwnerText.Text("A, B"), s.header!!.owner)
         assertEquals("spotify:artist:a", s.header!!.ownerArtistId)
         // "#play": started from the top as the album.

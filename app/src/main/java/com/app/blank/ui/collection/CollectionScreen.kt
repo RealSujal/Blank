@@ -489,12 +489,28 @@ private fun CollectionList(ui: CollectionUi, a: CollectionActions, listState: La
         }
         if (album && s.displayed.isNotEmpty()) {
             val label = header.label as? HeaderLabel.Album
-            if (label != null && label.label.isNotEmpty()) {
+            if (label != null) {
                 item(key = "label") {
+                    val date = remember(label.date) {
+                        runCatching { java.time.LocalDate.parse(label.date).format(
+                            java.time.format.DateTimeFormatter.ofPattern("MMMM d, uuuu", java.util.Locale.ENGLISH))
+                        }.getOrDefault(label.year)
+                    }
+                    val count = pluralStringResource(R.plurals.home_songs_count, header.total, header.total)
+                    val minutes = s.totalMs / 60000
+                    val hours = minutes / 60
+                    val rest = minutes % 60
+                    val duration = buildList {
+                        if (hours > 0) add(if (hours == 1L) "1 hour" else "$hours hours")
+                        if (rest > 0) add(if (rest == 1L) "1 minute" else "$rest minutes")
+                        if (minutes == 0L && s.totalMs > 0) add("under a minute")
+                    }.joinToString(" ")
                     Text(
-                        "℗ " + listOf(label.year, label.label).filter { it.isNotEmpty() }.joinToString(" "),
-                        Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
-                        style = MaterialTheme.typography.bodySmall, color = x.text3, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        listOf(date, listOf(count, duration).filter { it.isNotBlank() }.joinToString(", "),
+                            if (label.label.isBlank()) "" else "℗ " + label.label
+                        ).filter { it.isNotBlank() }.joinToString("\n"),
+                        Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
+                        style = MaterialTheme.typography.bodySmall, color = x.text3,
                     )
                 }
             }
@@ -515,7 +531,7 @@ private fun Hero(ui: CollectionUi, header: CollectionHeader, a: CollectionAction
     }
     val albumLabel = header.label as? HeaderLabel.Album
     val meta = when {
-        albumLabel != null -> listOfNotNull(albumLabel.year.ifEmpty { null }, count, total).joinToString(" · ")
+        albumLabel != null -> albumLabel.year
         else -> listOfNotNull(count, total).joinToString(" · ")
     }
     val ownerName = when (val o = header.owner) {
@@ -536,7 +552,7 @@ private fun Hero(ui: CollectionUi, header: CollectionHeader, a: CollectionAction
         },
         title = header.title,
         overline = albumLabel?.let { l ->
-            (listOf(albumTypeText(l.type)) + l.secondaryTypes + rememberGenre(ownerName, header.title)).filter { it.isNotBlank() }.distinct().joinToString(" · ").uppercase()
+            listOf(albumTypeText(l.type), rememberGenre(ownerName, header.title)).filter { it.isNotBlank() }.joinToString(" · ")
         },
         owner = {
             if (ui.kind == CollectionKind.Liked) {

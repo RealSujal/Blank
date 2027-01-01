@@ -68,7 +68,7 @@ class ArtistRepository(
         val out = ArrayList<ArtistSection>()
         if (d.topTracks.isNotEmpty()) out.add(ArtistSection.Popular(d.topTracks.take(TOP_SHOWN)))
         fun releases(kind: ArtistSection.Releases.Kind, list: List<com.app.blank.catalog.Album>) {
-            if (list.isNotEmpty()) out.add(ArtistSection.Releases(kind, list.map { LibraryBrowser.browseAlbumCard(it, showArtist = false) }))
+            if (list.isNotEmpty()) out.add(ArtistSection.Releases(kind, list.sortedByDescending { it.firstReleaseDate }.map { LibraryBrowser.browseAlbumCard(it, showArtist = false) }))
         }
         val grouped = (d.albums + d.singles).groupBy {
             if (it.primaryType.isBlank() && it in d.singles) AlbumType.Single else AlbumType.of(it)

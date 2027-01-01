@@ -17,6 +17,14 @@ import java.util.Locale
 
 /** Ports tests/spotify testHomeFixture + tests/links testSpotifyIds, and covers the other SpotifyApi.cpp parsers. */
 class SpotifyParseTest {
+    @Test fun discographyCountsGroupsAndKeepsEditions() {
+        val rows = (1..6).joinToString(",") { """{"releases":{"items":[{"uri":"spotify:album:$it"},{"uri":"spotify:album:${it}b"}]}}""" }
+        val page = SpotifyParse.discography(parseJsonOrNull(
+            """{"artistUnion":{"discography":{"all":{"totalCount":70,"items":[$rows]}}}}"""))
+        assertEquals(6, page.rows)
+        assertEquals(12, page.releases.size)
+        assertEquals(70, page.total)
+    }
     @Test fun coverWithoutPictureStopsBeforeMutation() = kotlinx.coroutines.runBlocking {
         val paths = mutableListOf<String>()
         val failure = runCatching {
