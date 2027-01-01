@@ -18,6 +18,28 @@
   <a href="https://github.com/RealSujal/Blank/issues">Report an issue</a>
 </p>
 
+<p align="center"><strong>9.60 MiB signed APK · Android 9+</strong><br>
+<a href="https://github.com/RealSujal/Blank/releases/download/v0.1.11/Blank-0.1.11.apk">Download v0.1.11</a> · <a href="https://github.com/RealSujal/Blank/releases/tag/v0.1.11">Release notes</a></p>
+
+## Inside Blank
+
+<p align="center">
+<a href="https://listenblank.pages.dev/screens/player.png"><img src="https://listenblank.pages.dev/screens/player.png" width="23%" alt="Blank · Now Playing"></a>
+<a href="https://listenblank.pages.dev/screens/home.png"><img src="https://listenblank.pages.dev/screens/home.png" width="23%" alt="Blank · Home"></a>
+<a href="https://listenblank.pages.dev/screens/search.png"><img src="https://listenblank.pages.dev/screens/search.png" width="23%" alt="Blank · Search &amp; Explore"></a>
+<a href="https://listenblank.pages.dev/screens/playlist.png"><img src="https://listenblank.pages.dev/screens/playlist.png" width="23%" alt="Blank · Playlist"></a>
+</p>
+<p align="center">
+<a href="https://listenblank.pages.dev/screens/lyrics.png"><img src="https://listenblank.pages.dev/screens/lyrics.png" width="23%" alt="Blank · Lyrics"></a>
+<a href="https://listenblank.pages.dev/screens/stats.png"><img src="https://listenblank.pages.dev/screens/stats.png" width="23%" alt="Blank · Stats"></a>
+<a href="https://listenblank.pages.dev/screens/artist.png"><img src="https://listenblank.pages.dev/screens/artist.png" width="23%" alt="Blank · Artist"></a>
+<a href="https://listenblank.pages.dev/screens/album.png"><img src="https://listenblank.pages.dev/screens/album.png" width="23%" alt="Blank · Album"></a>
+</p>
+
+[Explore Blank](https://listenblank.pages.dev/) · [Download the latest release](https://github.com/RealSujal/Blank/releases/latest)
+
+Browse Spotify artists, albums and playlists. Play local files or connect compatible external sources for lossless playback where available. Follow synced lyrics and review your listening stats. Tap any screenshot for a full-size preview. The Android status bar is standardized for presentation.
+
 ## v0.1.11 · Library and profile updates
 
 - **Your Library** has a refresh button for saved music and local scans. Local has a waveform cover and no offline download button.
@@ -131,3 +153,7 @@ For Spotify tracks, use Share lyrics in the header menu or the share icon in rea
 
 The Classic reader draws timed lines directly. Story cards use [Inter](app/src/main/assets/Inter-OFL.txt).
 Lyrics use the same 28 sp bold text and equal side margins in reading and selection views. Highlighting changes the color without enlarging or rewrapping the active line.
+
+## Licensing and credits
+
+This product includes software developed by shadesofdeath. See [third-party notices](NOTICE.md) for the desktop license and the scope of the Android attribution. No repository-wide license is granted here.
