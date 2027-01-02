@@ -65,6 +65,12 @@ data class Link(
 data class VideoSong(val artist: String, val title: String)
 
 object Links {
+    private val profilePath = Regex("""https://open[.]spotify[.]com/(?:intl-[a-zA-Z-]{2,5}/)?user/([a-zA-Z0-9._~-]{1,128})/?""")
+
+    fun spotifyProfileId(url: String): String? =
+        profilePath.matchEntire(url.substringBefore('?').substringBefore('#'))
+            ?.groupValues?.get(1)?.takeUnless { it == "." || it == ".." }
+
     private const val SPACE = " \t\r\n\u000C\u000B"
 
     private fun lower(c: Char) = if (c in 'A'..'Z') c + 32 else c

@@ -123,7 +123,11 @@ fun AppRoot(spotifyLinks: kotlinx.coroutines.channels.ReceiveChannel<String>? = 
     val reduce = ShadeTheme.reduceMotion
     val prefs = remember { ShellPrefs(context) }
     LaunchedEffect(shell, spotifyLinks) {
-        if (spotifyLinks != null) for (url in spotifyLinks) shell.showSearchResults(url)
+        if (spotifyLinks != null) for (url in spotifyLinks) {
+            val listener = com.app.blank.links.Links.spotifyProfileId(url)
+            if (listener != null) shell.navigate(com.app.blank.ui.nav.Screen.Listener(listener))
+            else shell.showSearchResults(url)
+        }
     }
 
     // First launch: onboarding until WelcomeScreen's onDone (an already connected install skips it).

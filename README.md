@@ -94,7 +94,7 @@ Blank uses Spotify for catalog and library features. Audio from other providers 
 
 Open Search while signed in to browse genres, moods, podcasts and charts without bringing up the keyboard. Tap the search field to type or revisit recent searches. Category shelves use catalog results and can differ from Spotify’s editorial collections. Release labels use available metadata and explicit title markers.
 
-Blank accepts standard open.spotify.com track, artist, album and playlist links. If links still open elsewhere, go to **Android Settings → Apps → Blank → Open by default** and select the supported address where available. You can also paste a link in Search. Spotify tracks share their original Spotify URL even when another provider supplies audio.
+Blank accepts standard open.spotify.com profile, track, artist, album and playlist links. Shared profile links open the listener page directly and ignore tracking parameters. If links still open elsewhere, go to **Android Settings → Apps → Blank → Open by default** and select the supported address where available. You can also paste a link in Search. Spotify tracks share their original Spotify URL even when another provider supplies audio.
 
 ## Check what’s playing
 

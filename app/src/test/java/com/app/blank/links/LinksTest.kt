@@ -14,6 +14,19 @@ import java.io.IOException
 
 /** Port of tests/links (the Spotify base62 <-> gid and metadata checks belong to the spotify package). */
 class LinksTest {
+    @Test fun spotifyProfileShares() {
+        val host = "https://open.spotify.com"
+        assertEquals("ariswilliams-us", Links.spotifyProfileId(
+            "$host/user/ariswilliams-us?si=8JvAaxMISWmIXPHslZIJvw&utm_source=copy-link&%24full_url=https%3A%2F%2Fopen.spotify.com%2Fuser%2Fother"))
+        assertEquals("A_b.9", Links.spotifyProfileId("$host/intl-in/user/A_b.9/#bio"))
+        assertNull(Links.spotifyProfileId("$host/user/"))
+        assertNull(Links.spotifyProfileId("$host/user/a%2Fb"))
+        assertNull(Links.spotifyProfileId("https://open.spotify.com.example/user/test"))
+        val legacy = "$host/user/a/playlist/0123456789012345678901"
+        assertNull(Links.spotifyProfileId(legacy))
+        assertEquals(LinkKind.SpotifyPlaylist, Links.parse(legacy).kind)
+    }
+
     private val failures = ArrayList<String>()
 
     private fun expect(text: String, kind: LinkKind, id: String? = null) {

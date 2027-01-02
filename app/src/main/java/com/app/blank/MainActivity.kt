@@ -78,7 +78,9 @@ class MainActivity : ComponentActivity() {
         }
         if (intent.action == Intent.ACTION_VIEW && intent.data?.host == "open.spotify.com") {
             val url = intent.dataString.orEmpty()
-            if (com.app.blank.links.Links.parse(url).kind.name.startsWith("Spotify")) spotifyLinks.trySend(url)
+            val listener = com.app.blank.links.Links.spotifyProfileId(url)
+            if (listener != null) spotifyLinks.trySend("https://open.spotify.com/user/$listener")
+            else if (com.app.blank.links.Links.parse(url).kind.name.startsWith("Spotify")) spotifyLinks.trySend(url)
             return
         }
         ShellRequests.handle(intent)
