@@ -1,6 +1,6 @@
 <p align="center">
   <img src="docs/blank.svg" width="108" alt="Blank's red starburst">
-</p>
+</p> 
 
 <h1 align="center">Blank</h1>
 
